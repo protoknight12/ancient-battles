@@ -95,17 +95,62 @@ label { display: flex; align-items: center; gap: 4px; }
 #briefing { z-index: 10; }
 #caption, #banner { z-index: 5; }
 
-/* Phones: compact HUD, side panels hidden unless there is room. */
+/* Battle creator panel (src/ui/editor.ts). */
+#editor { position: fixed; top: 10px; right: 10px; width: 300px; max-height: calc(100vh - 20px); z-index: 6; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 13px; background: rgba(20, 18, 14, 0.93); border: 1px solid #5a4a30; border-radius: 6px; box-sizing: border-box; }
+.ed-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.ed-row input[type=text] { flex: 1; min-width: 0; }
+.ed-body { display: flex; flex-direction: column; gap: 7px; overflow: hidden auto; min-height: 0; }
+.ed-body input { box-sizing: border-box; min-width: 0; margin-left: 0; margin-right: 0; }
+.ed-body > * { flex: none; }
+.ed-body label { flex-direction: column; align-items: stretch; gap: 2px; }
+.ed-body input:not([type=range]):not([type=color]), .ed-body textarea { background: #2c261c; color: #eee; border: 1px solid #7a6440; border-radius: 4px; padding: 4px 6px; font: inherit; }
+.ed-body input[type=range] { width: 100%; }
+.ed-card { display: flex; flex-direction: column; gap: 5px; border: 1px solid #5a4a30; border-radius: 5px; padding: 6px; }
+.ed-hint { color: #b9ab90; font-size: 12px; line-height: 1.35; }
+.ed-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #b9a477; }
+.ed-msg { color: #f0c060; } .ed-msg:empty { display: none; }
+#editor button.on { background: #6a5428; border-color: #c9a55a; }
+.ed-tabs button { flex: 1; padding-left: 4px; padding-right: 4px; }
+.ed-play { font-weight: 600; margin-right: auto; }
+/* Shared polish. */
+#scenario { max-width: 300px; text-overflow: ellipsis; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #c9a55a; outline-offset: 1px; }
+button.on { background: #6a5428; border-color: #c9a55a; }
+#forces { cursor: pointer; }
+#forces.mini > :not(:first-child) { display: none; }
+#forces > :first-child::after { content: ' ▾'; color: #b9a477; }
+#forces.mini > :first-child::after { content: ' ▸'; }
+#briefing .card { max-height: 90vh; overflow-y: auto; box-sizing: border-box; padding-bottom: 0; }
+/* Stays in view while the briefing scrolls. */
+#bGo { position: sticky; bottom: 0; display: block; width: 100%; margin: 8px 0 0; border-color: #c9a55a; background: #4a3b1c; box-shadow: 0 8px 0 8px #1c1912; }
+#briefing .card::after { content: ''; display: block; height: 16px; }
+#showUi { display: none; position: fixed; top: 10px; right: 10px; z-index: 20; width: 44px; height: 44px; opacity: 0.55; }
+#showUi:hover { opacity: 1; }
+body.noui #showUi { display: block; }
+body.noui :is(#hud, #editor, #caption, #banner, #provTip, #cmdLayer, #cmdCard) { display: none !important; }
+
+/* Phones: compact HUD with big touch targets; the order of battle is hidden. */
 @media (max-width: 760px) {
-  #hud { flex-direction: column; top: 6px; left: 6px; right: 6px; gap: 4px; }
-  .bar { gap: 6px; padding: 5px 7px; font-size: 13px; }
-  .bar.small { display: none; }
-  button, select { padding: 8px 10px; }
-  .col.right { min-width: 0; max-width: none; }
-  #forces { min-width: 0; font-size: 12px; padding: 4px 8px; }
+  #hud { flex-direction: column; align-items: stretch; top: 6px; left: 6px; right: 6px; gap: 4px; }
+  .bar { gap: 5px; padding: 5px 6px; font-size: 13px; }
+  /* First row: battle and clock. Second row: the buttons. */
+  #scenario { order: -2; width: calc(100% - 48px); max-width: none; }
+  #clock { order: -1; }
+  button, select { padding: 9px 11px; }
+  .wide, .speed span, #youtube + span { display: none; }
+  #clock { font-size: 12px; }
+  #settingsBar { gap: 10px; }
+  #settingsBar label { min-height: 32px; }
+  #youtube { width: 100%; font-size: 16px; }
+  .col.right { min-width: 0; max-width: none; align-self: flex-start; }
+  #forces { min-width: 0; font-size: 12px; padding: 5px 8px; }
   #oob { display: none; }
-  #caption { bottom: 10px; font-size: 14px; max-width: 94vw; padding: 6px 10px; }
+  #caption { bottom: 10px; font-size: 14px; width: max-content; max-width: 92vw; padding: 6px 10px; }
   #banner { font-size: 24px; padding: 12px 18px; max-width: 90vw; }
-  #briefing .card { max-width: 92vw; max-height: 88vh; overflow-y: auto; padding: 14px 16px; font-size: 14px; }
+  #briefing .card { max-width: 92vw; max-height: 88vh; padding: 14px 16px; font-size: 14px; }
   #bCmds .b-cmds { flex-direction: column; gap: 6px; }
+  #editor { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 48vh; border-radius: 10px 10px 0 0; }
+  #editor button, #editor select { padding: 7px 8px; }
+  /* 16px stops phones zooming the page when a field is tapped. */
+  .ed-body input, .ed-body textarea, .ed-body select { font-size: 16px; }
 }

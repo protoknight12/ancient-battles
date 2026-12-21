@@ -24,8 +24,13 @@ Then open the address it prints (usually http://localhost:5173).
 
 Troop numbers follow the ancient and medieval sources (and modern estimates where those are fantasy). Each battle's briefing (the ⓘ button) says how many men one circle stands for and where the details come from.
 
+## Making your own battles
+
+Press **✎ Create**. Sculpt the ground, set up factions and their flags, place regiments (tap a unit to edit it, drag to move it), name provinces, paste a YouTube link for music, then press Play. Battles are saved in your browser as you go; **Share** copies a link, and **Download** / **Open file** move them between devices.
+
 ## Controls
 
+- **H** or ⛶ hides the interface; ☰ or Esc brings it back
 - **Drag** to pan, **mouse wheel** to zoom, or use **WASD / arrow keys**
 - **Space** or the Play button to start and pause
 - Speed menu for slow motion or fast forward; Restart resets the battle

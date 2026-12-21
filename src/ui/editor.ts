@@ -1,0 +1,557 @@
+/**
+ * The battle creator: a panel for sculpting terrain, setting up factions and regiments, naming provinces and picking
+ * music. It edits a BattleDoc (scenarios/custom.ts) and asks main.ts to redraw it. Every change is saved at once.
+ */
+import type { Camera, Renderer } from '../gpu/renderer';
+import type { Scenario } from '../sim/types';
+import { UNIT_TYPES } from '../sim/unitTypes';
+import { Terrain } from '../sim/terrain';
+import { fbm } from '../scenarios/noise';
+import { parseYouTube } from '../audio/music';
+import {
+  CELL, FLAGS, FORMATIONS, ORDERS_OFFERED, SIZES, SPEEDS, circles, decode, encode, grid, isGun, newDoc, newId, playProblem, toScenario,
+  type BattleDoc,
+} from '../scenarios/custom';
+import { codes, saveCode, removeCode } from './store';
+
+export interface EditorHost {
+  renderer: Renderer;
+  cam: Camera;
+  /** Draw this battle without running it. `fit` moves the camera to show the whole map. */
+  preview(sc: Scenario, fit: boolean): Promise<void>;
+  play(doc: BattleDoc): void;
+  close(): void;
+  hideUi(): void;
+  /** The list of saved battles changed. */
+  listChanged(doc: BattleDoc | null, removed?: string): void;
+}
+
+type Tab = 'Map' | 'Terrain' | 'Factions' | 'Units' | 'Regions';
+type Brush = 'raise' | 'lower' | 'paint' | 'smooth';
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
+const button = (text: string, onclick: () => void, className = ''): HTMLElement => el('button', { type: 'button', textContent: text, onclick, className });
+const field = (label: string, control: HTMLElement): HTMLElement => el('label', {}, el('span', { textContent: label }), control);
+const select = <T extends string | number>(options: [T, string][], value: T, onChange: (v: T) => void) => {
+  const s = el('select', {}, ...options.map(([v, text]) => el('option', { value: String(v), textContent: text })));
+  s.value = String(value);
+  s.onchange = () => onChange(options[s.selectedIndex][0]);
+  return s;
+};
+const input = (type: string, value: string | number, onChange: (v: string) => void, extra: Partial<HTMLInputElement> = {}) => {
+  const i = el('input', { type, ...extra });
+  i.value = String(value);
+  i.onchange = () => onChange(i.value);
+  return i;
+};
+
+export class Editor {
+  active = false;
+  doc!: BattleDoc;
+  private tab: Tab = 'Terrain';
+  private brush: Brush = 'raise';
+  private radius = 80;
+  private strength = 4;
+  private level = 30;
+  private selReg = -1;
+  private selProv = -1;
+  private faction = 0;
+  private region = 0;
+  private adding = false;
+  private unit = { unitType: 'hoplite', men: 200 };
+  private undoStack: BattleDoc[] = [];
+  /** The document as of the last saved change (the undo point for the next one). */
+  private last!: BattleDoc;
+  private sc!: Scenario;
+  private terrain!: Terrain;
+  private queue: Promise<void> = Promise.resolve();
+  /** The pointer gesture in progress. */
+  private drag: { kind: 'paint' | 'reg' | 'prov'; moved: boolean; x: number; y: number } | null = null;
+  private msg = el('div', { className: 'ed-msg' });
+  private body = el('div', { className: 'ed-body' });
+  private collapsed = false;
+
+  constructor(private root: HTMLElement, private host: EditorHost) {}
+
+  async open(doc: BattleDoc) {
+    this.active = true;
+    this.doc = doc;
+    this.last = structuredClone(doc);
+    this.undoStack = [];
+    this.selReg = this.selProv = -1;
+    this.faction = this.region = 0;
+    this.adding = false;
+    this.say('');
+    this.root.classList.remove('hidden');
+    this.build();
+    await this.redraw(true);
+  }
+
+  hide() {
+    this.active = false;
+    this.drag = null;
+    this.root.classList.add('hidden');
+  }
+
+  say(text: string) { this.msg.textContent = text; }
+
+  private redraw(fit = false) {
+    // One at a time: loading the renderer is asynchronous.
+    this.queue = this.queue.then(async () => {
+      if (!this.active) return;
+      this.sc = toScenario(this.doc);
+      this.terrain = new Terrain(this.sc.terrain);
+      await this.host.preview(this.sc, fit);
+    }).catch((err) => { console.error(err); this.say(String(err.message ?? err)); });
+    return this.queue;
+  }
+
+  /** Record a change: undo point, save, redraw. */
+  private commit(rebuild = true) {
+    this.undoStack.push(this.last);
+    if (this.undoStack.length > 30) this.undoStack.shift();
+    this.last = structuredClone(this.doc);
+    void this.save();
+    if (rebuild) this.build();
+    void this.redraw();
+  }
+
+  private async save() {
+    try {
+      saveCode(this.doc.id, await encode(this.doc));
+      this.host.listChanged(this.doc);
+    } catch (err) {
+      console.error(err);
+      this.say('Could not save in this browser. Use "Download" so you don\'t lose your work.');
+    }
+  }
+
+  private undo() {
+    const prev = this.undoStack.pop();
+    if (!prev) return;
+    this.doc = prev;
+    this.last = structuredClone(prev);
+    this.selReg = this.selProv = -1;
+    this.faction = Math.min(this.faction, prev.factions.length - 1);
+    this.region = Math.max(0, Math.min(this.region, prev.regions.length - 1));
+    void this.save();
+    this.build();
+    void this.redraw();
+  }
+
+  // ------------------------------------------------------------------ map gestures (world metres)
+
+  /** Returns true if the editor uses this gesture (otherwise it pans the map). */
+  down(x: number, y: number): boolean {
+    this.drag = null;
+    if (this.tab === 'Terrain') this.drag = { kind: 'paint', moved: false, x, y };
+    else if (this.tab === 'Units' && !this.adding) {
+      const r = this.regimentAt(x, y);
+      if (r >= 0) { this.selReg = r; this.faction = this.doc.regiments[r].faction; this.drag = { kind: 'reg', moved: false, x, y }; this.build(); }
+    } else if (this.tab === 'Regions' && !this.adding) {
+      const near = 24 / this.host.cam.zoom;
+      const p = this.doc.provinces.findIndex((v) => Math.hypot(v.x - x, v.y - y) < near);
+      if (p >= 0) { this.selProv = p; this.drag = { kind: 'prov', moved: false, x, y }; this.build(); }
+    }
+    return !!this.drag;
+  }
+
+  move(x: number, y: number) {
+    const d = this.drag;
+    if (!d) return;
+    d.moved = true;
+    if (d.kind === 'paint') {
+      // Dab at even intervals along the stroke, however far apart the pointer events are.
+      const gap = this.radius / 3, len = Math.hypot(x - d.x, y - d.y);
+      for (let t = gap; t <= len; t += gap) this.dab(d.x + ((x - d.x) * t) / len, d.y + ((y - d.y) * t) / len);
+      const done = len - (len % gap);
+      if (done) { d.x += ((x - d.x) * done) / len; d.y += ((y - d.y) * done) / len; }
+    } else {
+      const item = d.kind === 'reg' ? this.doc.regiments[this.selReg] : this.doc.provinces[this.selProv];
+      const g = grid(this.doc.size);
+      item.x = Math.round(Math.min(g.width, Math.max(0, x)));
+      item.y = Math.round(Math.min(g.height, Math.max(0, y)));
+    }
+  }
+
+  /** `tap` = the pointer barely moved. `used` = down() returned true. */
+  up(x: number, y: number, tap: boolean, used: boolean) {
+    const d = this.drag;
+    this.drag = null;
+    if (d) {
+      if (d.kind === 'paint') {
+        this.dab(x, y);
+        this.doc.h = Int16Array.from(this.sc.terrain.elevation, (v) => Math.round(v * 10));
+        this.commit(false);
+      } else if (d.moved) this.commit();
+      return;
+    }
+    if (!tap || used) return;
+    const g = grid(this.doc.size);
+    if (x < 0 || y < 0 || x > g.width || y > g.height) return;
+    if (this.tab === 'Units') {
+      if (this.adding) this.addRegiment(Math.round(x), Math.round(y));
+      else if (this.selReg >= 0) { this.selReg = -1; this.build(); }
+    } else if (this.tab === 'Regions') {
+      if (this.adding) this.addProvince(Math.round(x), Math.round(y));
+      else if (this.selProv >= 0) { this.selProv = -1; this.build(); }
+    }
+  }
+
+  /** A second finger arrived: this was a pinch, not an edit. */
+  cancel() {
+    const d = this.drag;
+    this.drag = null;
+    if (!d?.moved) return;
+    this.doc = structuredClone(this.last);
+    void this.redraw();
+  }
+
+  private dab(x: number, y: number) {
+    const t = this.sc.terrain, e = t.elevation, R = this.radius;
+    const cw = t.width / (t.cols - 1), ch = t.height / (t.rows - 1);
+    const before = this.brush === 'smooth' ? e.slice() : e;
+    for (let r = Math.max(0, Math.floor((y - R) / ch)); r <= Math.min(t.rows - 1, Math.ceil((y + R) / ch)); r++) {
+      for (let c = Math.max(0, Math.floor((x - R) / cw)); c <= Math.min(t.cols - 1, Math.ceil((x + R) / cw)); c++) {
+        const f = 1 - Math.hypot(c * cw - x, r * ch - y) / R;
+        if (f <= 0) continue;
+        const i = r * t.cols + c;
+        let v = e[i];
+        if (this.brush === 'raise') v += this.strength * f * 0.5;
+        else if (this.brush === 'lower') v -= this.strength * f * 0.5;
+        else if (this.brush === 'paint') v += (this.level - v) * Math.min(1, f * 2);
+        else {
+          let sum = 0, n = 0;
+          for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+            const rr = r + dr, cc = c + dc;
+            if (rr >= 0 && cc >= 0 && rr < t.rows && cc < t.cols) { sum += before[rr * t.cols + cc]; n++; }
+          }
+          v += (sum / n - v) * f;
+        }
+        e[i] = Math.min(1000, Math.max(-30, v));
+      }
+    }
+    this.host.renderer.updateHeights();
+  }
+
+  private regimentAt(x: number, y: number): number {
+    const reach = Math.max(4, 18 / this.host.cam.zoom);
+    for (let i = this.doc.regiments.length - 1; i >= 0; i--) {
+      const r = this.doc.regiments[i];
+      const n = circles(this.doc, r), sp = UNIT_TYPES[r.unitType].radius * (r.formation === 'loose' ? 3.4 : 2.3);
+      const a = (r.facing * Math.PI) / 180, dx = x - r.x, dy = y - r.y;
+      const along = dx * Math.cos(a) + dy * Math.sin(a), across = dy * Math.cos(a) - dx * Math.sin(a);
+      const files = Math.min(r.width, n);
+      if (Math.abs(along) < (Math.ceil(n / files) * sp) / 2 + reach && Math.abs(across) < (files * sp) / 2 + reach) return i;
+    }
+    return -1;
+  }
+
+  private addRegiment(x: number, y: number) {
+    if (!this.terrain.walkable(x, y)) { this.say('Soldiers can\'t stand there (deep water or a cliff).'); return; }
+    const { unitType, men } = this.unit;
+    const side = this.doc.factions[this.faction].side;
+    const n = isGun(unitType) ? men : Math.max(1, Math.round(men / this.doc.per));
+    this.doc.regiments.push({
+      name: '', faction: this.faction, unitType, men, x, y, facing: side === 0 ? 0 : 180,
+      width: Math.max(1, Math.round(Math.sqrt(n * 3))), order: 'advance', formation: 'line', commander: '', delay: 0,
+    });
+    this.selReg = this.doc.regiments.length - 1;
+    this.adding = false;
+    this.say('');
+    this.commit();
+  }
+
+  private addProvince(x: number, y: number) {
+    if (this.doc.provinces.length >= 64) { this.say('64 provinces is the most a map can have.'); return; }
+    if (!this.doc.regions.length) this.doc.regions.push({ name: 'New region', water: false });
+    const water = this.terrain.isWater(x, y);
+    // Water provinces need a water region and land ones a land region.
+    if (this.doc.regions[this.region]?.water !== water) {
+      let i = this.doc.regions.findIndex((r) => r.water === water);
+      if (i < 0) i = this.doc.regions.push({ name: water ? 'New sea' : 'New region', water }) - 1;
+      this.region = i;
+    }
+    this.doc.provinces.push({ name: `Province ${this.doc.provinces.length + 1}`, region: this.region, x, y });
+    this.selProv = this.doc.provinces.length - 1;
+    this.adding = false;
+    this.say('');
+    this.commit();
+  }
+
+  /** Selection and seed marks, drawn on the labels canvas in device pixels. */
+  overlay(ctx: CanvasRenderingContext2D) {
+    if (!this.active) return;
+    const { cam } = this.host, cv = ctx.canvas, g = grid(this.doc.size);
+    const sx = (x: number) => (x - cam.x) * cam.zoom + cv.width / 2, sy = (y: number) => (y - cam.y) * cam.zoom + cv.height / 2;
+    const dpr = cv.width / (cv.clientWidth || cv.width);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.lineWidth = 2 * dpr;
+    const ring = (x: number, y: number, r: number, color: string) => {
+      ctx.beginPath(); ctx.arc(sx(x), sy(y), r, 0, Math.PI * 2); ctx.strokeStyle = color; ctx.stroke();
+    };
+    ctx.strokeStyle = '#c9a55a';
+    ctx.strokeRect(sx(0), sy(0), g.width * cam.zoom, g.height * cam.zoom);
+    if (this.tab === 'Units') {
+      this.doc.regiments.forEach((r, i) => {
+        const a = (r.facing * Math.PI) / 180, x = sx(r.x), y = sy(r.y), len = 26 * dpr;
+        ring(r.x, r.y, (i === this.selReg ? 14 : 8) * dpr, i === this.selReg ? '#fff' : this.doc.factions[r.faction].color);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke();
+      });
+    } else if (this.tab === 'Regions') {
+      ctx.font = `${13 * dpr}px system-ui`;
+      ctx.textAlign = 'center';
+      this.doc.provinces.forEach((p, i) => {
+        ring(p.x, p.y, 6 * dpr, i === this.selProv ? '#fff' : '#2a1f17');
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2a1f17'; ctx.lineWidth = 3 * dpr;
+        ctx.strokeText(p.name, sx(p.x), sy(p.y) - 10 * dpr); ctx.fillText(p.name, sx(p.x), sy(p.y) - 10 * dpr);
+        ctx.lineWidth = 2 * dpr;
+      });
+    }
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ panel
+
+  private build() {
+    const scroll = this.body.scrollTop;
+    const tabs = (['Map', 'Terrain', 'Factions', 'Units', 'Regions'] as Tab[]).map((t) =>
+      button(t, () => { this.tab = t; this.adding = false; this.collapsed = false; this.say(''); this.build(); }, t === this.tab ? 'on' : ''));
+    const bar = el('div', { className: 'ed-row' },
+      button('▶ Play', () => this.play(), 'ed-play'),
+      button('↶ Undo', () => this.undo()),
+      button('Share', () => void this.share()),
+      button(this.collapsed ? '▴' : '▾', () => { this.collapsed = !this.collapsed; this.build(); }),
+      button('⛶', () => this.host.hideUi()),
+      button('✕', () => this.host.close()));
+    const panes: Record<Tab, () => Node[]> = {
+      Map: () => this.mapPane(), Terrain: () => this.terrainPane(), Factions: () => this.factionPane(),
+      Units: () => this.unitPane(), Regions: () => this.regionPane(),
+    };
+    this.body.replaceChildren(...panes[this.tab]());
+    this.body.classList.toggle('hidden', this.collapsed);
+    this.root.replaceChildren(bar, el('div', { className: 'ed-row ed-tabs' }, ...tabs), this.msg, this.body);
+    this.body.scrollTop = scroll;
+  }
+
+  private play() {
+    const problem = playProblem(this.doc);
+    if (problem) { this.say(problem); return; }
+    this.host.play(this.doc);
+  }
+
+  private async share() {
+    const url = `${location.origin}${location.pathname}#b=${await encode(this.doc)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.say(`Link copied (${Math.ceil(url.length / 1000)}k characters). If a chat app cuts it off, send the downloaded file instead.`);
+    } catch {
+      // No clipboard access: show the link to copy by hand.
+      const box = el('input', { type: 'text', readOnly: true, value: url });
+      this.msg.replaceChildren('Copy this link: ', box);
+      box.select();
+    }
+  }
+
+  private mapPane(): Node[] {
+    const d = this.doc;
+    const saved = Object.keys(codes());
+    const file = el('input', { type: 'file', accept: '.battle,text/plain', className: 'hidden' });
+    file.onchange = async () => {
+      const f = file.files?.[0];
+      if (!f) return;
+      try {
+        const doc = await decode(await f.text());
+        if (codes()[doc.id]) doc.id = newId(); // never overwrite a saved battle
+        saveCode(doc.id, await encode(doc));
+        this.host.listChanged(doc);
+        await this.open(doc);
+      } catch (err) { console.error(err); this.say('That file is not a battle from this creator.'); }
+    };
+    const others = saved.filter((id) => id !== d.id);
+    return [
+      field('Name', input('text', d.title, (v) => { d.title = v; this.commit(false); }, { maxLength: 80 })),
+      field('Description', Object.assign(el('textarea', { rows: 3, maxLength: 2000, value: d.description }), {
+        onchange: (e: Event) => { d.description = (e.target as HTMLTextAreaElement).value; this.commit(false); },
+      })),
+      field('Music (YouTube link)', input('url', d.youtube, (v) => {
+        if (v.trim() && !parseYouTube(v)) { this.say('That is not a YouTube link.'); return; }
+        d.youtube = v.trim(); this.say(''); this.commit(false);
+      })),
+      field('Map size', select(SIZES.map((s, i) => [i, s.name] as [number, string]), d.size, (v) => this.resizeMap(v))),
+      field('Men per circle', select([1, 2, 5, 10, 20].map((n) => [n, String(n)] as [number, string]), d.per, (v) => { d.per = v; this.commit(); })),
+      field('March speed', select(SPEEDS.map((n) => [n, n + '×'] as [number, string]), d.speed, (v) => { d.speed = v; this.commit(); })),
+      el('div', { className: 'ed-row' },
+        button('New battle', () => void this.open(newDoc())),
+        button('Copy this one', () => { d.id = newId(); d.title = (d.title + ' (copy)').slice(0, 80); this.commit(); }),
+        button('Download', () => void this.download()),
+        button('Open file', () => file.click()),
+        button('Delete', () => {
+          if (!window.confirm(`Delete "${d.title}" from this browser? This cannot be undone.`)) return;
+          removeCode(d.id);
+          this.host.listChanged(null, d.id);
+          void this.open(newDoc());
+        })),
+      ...(others.length ? [el('div', { className: 'ed-head', textContent: 'My other battles' }), ...others.map((id) => {
+        const b = button('…', () => void decode(codes()[id]).then((doc) => this.open(doc)));
+        void decode(codes()[id]).then((doc) => { b.textContent = doc.title; }).catch(() => { b.textContent = id + ' (damaged)'; });
+        return b;
+      })] : []),
+      file,
+    ];
+  }
+
+  private async download() {
+    const a = el('a', {
+      href: URL.createObjectURL(new Blob([await encode(this.doc)], { type: 'text/plain' })),
+      download: (this.doc.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'battle') + '.battle',
+    });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  /** Stretch the terrain and everything on it to the new size. */
+  private resizeMap(size: number) {
+    const d = this.doc, a = grid(d.size), b = grid(size);
+    const h = new Int16Array(b.cols * b.rows);
+    for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
+      h[r * b.cols + c] = d.h[Math.round((r / (b.rows - 1)) * (a.rows - 1)) * a.cols + Math.round((c / (b.cols - 1)) * (a.cols - 1))];
+    }
+    for (const p of [...d.regiments, ...d.provinces]) { p.x = Math.round((p.x * b.width) / a.width); p.y = Math.round((p.y * b.height) / a.height); }
+    d.size = size;
+    d.h = h;
+    this.commit();
+    void this.redraw(true);
+  }
+
+  private terrainPane(): Node[] {
+    const slider = (label: string, value: number, min: number, max: number, step: number, unit: string, set: (v: number) => void) => {
+      const out = el('b', { textContent: value + unit });
+      const i = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
+      i.oninput = () => { set(+i.value); out.textContent = i.value + unit; };
+      return el('label', {}, el('span', {}, label + ' ', out), i);
+    };
+    const names: [Brush, string][] = [['raise', 'Raise'], ['lower', 'Lower'], ['paint', 'Set height'], ['smooth', 'Smooth']];
+    return [
+      el('div', { className: 'ed-hint', textContent: 'Drag on the map to sculpt. Two fingers (or the mouse wheel) zoom. Below 0 m is water; very steep ground can\'t be climbed.' }),
+      el('div', { className: 'ed-row' }, ...names.map(([b, text]) => button(text, () => { this.brush = b; this.build(); }, b === this.brush ? 'on' : ''))),
+      slider('Brush size', this.radius, CELL * 2, 500, CELL, ' m', (v) => { this.radius = v; }),
+      ...(this.brush === 'paint' ? [slider('Height', this.level, -10, 200, 1, ' m', (v) => { this.level = v; })]
+        : this.brush === 'smooth' ? [] : [slider('Strength', this.strength, 1, 20, 1, '', (v) => { this.strength = v; })]),
+      el('div', { className: 'ed-row' },
+        button('Flatten all', () => this.fill(() => 5)),
+        button('Random hills', () => {
+          const seed = Math.floor(Math.random() * 1000);
+          this.fill((x, y) => (fbm(x / 350, y / 350, 4, seed) - 0.4) * 90);
+        })),
+    ];
+  }
+
+  private fill(height: (x: number, y: number) => number) {
+    const g = grid(this.doc.size);
+    this.doc.h = Int16Array.from({ length: g.cols * g.rows }, (_, i) =>
+      Math.round(Math.max(-30, height((i % g.cols) * CELL, Math.floor(i / g.cols) * CELL)) * 10));
+    this.commit(false);
+  }
+
+  private factionPane(): Node[] {
+    const d = this.doc;
+    const rows = d.factions.map((f, i) => el('div', { className: 'ed-card' },
+      field('Name', input('text', f.name, (v) => { f.name = v; this.commit(false); }, { maxLength: 40 })),
+      el('div', { className: 'ed-row' },
+        input('color', f.color, (v) => { f.color = v; this.commit(false); }, { title: 'Colour' }),
+        select(FLAGS.map((n) => [n, n] as [string, string]), f.flag, (v) => { f.flag = v; this.commit(false); }),
+        select<0 | 1>([[0, 'First side'], [1, 'Second side']], f.side, (v) => { f.side = v; this.commit(false); }),
+        ...(d.factions.length > 1 ? [button('✕', () => {
+          if (d.regiments.some((r) => r.faction === i)) { this.say('Remove this faction\'s regiments first.'); return; }
+          d.factions.splice(i, 1);
+          for (const r of d.regiments) if (r.faction > i) r.faction--;
+          this.faction = 0;
+          this.commit();
+        })] : []))));
+    return [...rows, ...(d.factions.length < 8 ? [button('+ Add faction', () => {
+      d.factions.push({ name: `Faction ${d.factions.length + 1}`, color: '#c99a2e', flag: 'thebes', side: 1 });
+      this.commit();
+    })] : [])];
+  }
+
+  private unitPane(): Node[] {
+    const d = this.doc, sel = d.regiments[this.selReg];
+    const units = Object.values(UNIT_TYPES).map((u) => [u.id, u.name] as [string, string]);
+    const factions = d.factions.map((f, i) => [i, f.name] as [number, string]);
+    const men = (type: string) => (isGun(type) ? 'Guns' : 'Men');
+    const number = (v: number, min: number, max: number, set: (n: number) => void) =>
+      input('number', v, (s) => { set(Math.round(Math.min(max, Math.max(min, +s || min)))); this.commit(); }, { min: String(min), max: String(max) });
+    if (!sel) {
+      return [
+        el('div', { className: 'ed-hint', textContent: this.adding ? 'Now tap the map where the regiment should stand.' : 'Choose a regiment, then press Place. Tap a regiment on the map to edit it, drag to move it.' }),
+        field('Faction', select(factions, this.faction, (v) => { this.faction = v; })),
+        field('Unit', select(units, this.unit.unitType, (v) => {
+          if (isGun(v) !== isGun(this.unit.unitType)) this.unit.men = isGun(v) ? 4 : 200;
+          this.unit.unitType = v; this.build();
+        })),
+        field(men(this.unit.unitType), input('number', this.unit.men, (v) => { this.unit.men = Math.round(Math.min(20000, Math.max(1, +v || 1))); }, { min: '1', max: '20000' })),
+        button(this.adding ? 'Cancel' : '+ Place regiment', () => { this.adding = !this.adding; this.say(''); this.build(); }, this.adding ? 'on' : ''),
+        el('div', { className: 'ed-hint', textContent: `${d.regiments.length} regiments on the map.` }),
+      ];
+    }
+    return [
+      field('Faction', select(factions, sel.faction, (v) => { sel.faction = v; this.faction = v; this.commit(); })),
+      field('Unit', select(units, sel.unitType, (v) => {
+        if (isGun(v) !== isGun(sel.unitType)) sel.men = isGun(v) ? 4 : 200;
+        sel.unitType = v; this.commit();
+      })),
+      field(men(sel.unitType), number(sel.men, 1, 20000, (n) => { sel.men = n; })),
+      field('Men in the front rank (circles)', number(sel.width, 1, 500, (n) => { sel.width = n; })),
+      field('Facing (° , 0 = east, 90 = south)', number(sel.facing, -360, 360, (n) => { sel.facing = n; })),
+      field('Formation', select(FORMATIONS.map((f) => [f, f] as [typeof f, string]), sel.formation, (v) => { sel.formation = v; this.commit(); })),
+      field('Order', select(ORDERS_OFFERED.map((o) => [o, o] as [typeof o, string]), sel.order, (v) => { sel.order = v; this.commit(); })),
+      field('Wait before moving (seconds)', number(sel.delay, 0, 3600, (n) => { sel.delay = n; })),
+      field('Commander', input('text', sel.commander, (v) => { sel.commander = v; this.commit(false); }, { maxLength: 40, placeholder: 'none' })),
+      field('Regiment name', input('text', sel.name, (v) => { sel.name = v; this.commit(false); }, { maxLength: 40, placeholder: UNIT_TYPES[sel.unitType].name })),
+      el('div', { className: 'ed-row' },
+        button('Done', () => { this.selReg = -1; this.build(); }),
+        button('Duplicate', () => {
+          d.regiments.push({ ...sel, commander: '', y: Math.min(grid(d.size).height, sel.y + 30) });
+          this.selReg = d.regiments.length - 1;
+          this.commit();
+        }),
+        button('Remove', () => { d.regiments.splice(this.selReg, 1); this.selReg = -1; this.commit(); })),
+    ];
+  }
+
+  private regionPane(): Node[] {
+    const d = this.doc, p = d.provinces[this.selProv];
+    const regions = d.regions.map((r, i) => [i, r.name + (r.water ? ' (water)' : '')] as [number, string]);
+    const out: Node[] = [el('div', { className: 'ed-hint', textContent: this.adding
+      ? 'Now tap the map in the middle of the new province.'
+      : 'A province is the ground nearest to its point; its region name is written across the map. Drag a point to move it.' })];
+    if (p) {
+      out.push(el('div', { className: 'ed-card' },
+        field('Province', input('text', p.name, (v) => { p.name = v; this.commit(false); }, { maxLength: 40 })),
+        field('Region', select(regions, p.region, (v) => { p.region = v; this.region = v; this.commit(); })),
+        el('div', { className: 'ed-row' },
+          button('Done', () => { this.selProv = -1; this.build(); }),
+          button('Remove', () => { d.provinces.splice(this.selProv, 1); this.selProv = -1; this.commit(); }))));
+    }
+    out.push(button(this.adding ? 'Cancel' : '+ Place province', () => { this.adding = !this.adding; this.selProv = -1; this.build(); }, this.adding ? 'on' : ''));
+    out.push(el('div', { className: 'ed-head', textContent: 'Regions' }));
+    d.regions.forEach((r, i) => out.push(el('div', { className: 'ed-row' },
+      input('text', r.name, (v) => { r.name = v; this.commit(); }, { maxLength: 40 }),
+      ...(r.water ? [el('span', { textContent: 'water' })] : []),
+      button('✕', () => {
+        if (d.provinces.some((v) => v.region === i)) { this.say('Remove or move its provinces first.'); return; }
+        d.regions.splice(i, 1);
+        for (const v of d.provinces) if (v.region > i) v.region--;
+        this.region = 0;
+        this.commit();
+      }))));
+    if (d.regions.length < 64) out.push(button('+ Add region', () => { this.region = d.regions.push({ name: 'New region', water: false }) - 1; this.commit(); }));
+    return out;
+  }
+}

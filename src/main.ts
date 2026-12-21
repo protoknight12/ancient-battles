@@ -10,6 +10,9 @@ import { drawRegionLabels } from './map/labels';
 import { State } from './sim/world';
 import { OrderOfBattle } from './ui/oob';
 import { DETAIL, withMenPerCircle } from './scenarios/scale';
+import { decode, encode, newDoc, newId, toScenario, type BattleDoc } from './scenarios/custom';
+import { Editor } from './ui/editor';
+import { codes, saveCode } from './ui/store';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -78,10 +81,79 @@ function showBriefing() {
   $('briefing').classList.remove('hidden');
 }
 
+/** The player's own battles, by id. */
+const customs = new Map<string, BattleDoc>();
+
+const editor = new Editor($('editor'), {
+  renderer, cam,
+  async preview(sc, fit) {
+    scenario = sc;
+    sim?.dispose();
+    sim = new LocalSim(sc);
+    await show();
+    if (fit) {
+      fitCamera();
+      // On phones the panel covers the bottom half, so centre the map in what is left.
+      if (window.innerWidth <= 760) cam.y += canvas.height / 4 / cam.zoom;
+    }
+  },
+  play(doc) { closeEditor(); void loadScenario(doc.id); },
+  hideUi() { document.body.classList.add('noui'); },
+  close() {
+    const id = editor.doc.id;
+    closeEditor();
+    void loadScenario(customs.has(id) ? id : SCENARIOS[0].id);
+  },
+  listChanged(doc, removed) {
+    if (doc) customs.set(doc.id, structuredClone(doc));
+    if (removed) customs.delete(removed);
+    fillScenarioList();
+  },
+});
+
+function fillScenarioList() {
+  const option = (value: string, text: string) => Object.assign(document.createElement('option'), { value, textContent: text });
+  const mine = document.createElement('optgroup');
+  mine.label = 'My battles';
+  mine.append(...[...customs.values()].map((d) => option(d.id, d.title)));
+  scenarioSel.replaceChildren(...SCENARIOS.map((s) => option(s.id, s.title)), ...(customs.size ? [mine] : []));
+  if (scenario) scenarioSel.value = scenario.id;
+}
+
+function openEditor(doc: BattleDoc) {
+  setRunning(false);
+  music.stop();
+  for (const id of ['hud', 'briefing', 'banner', 'caption']) $(id).classList.add('hidden');
+  void editor.open(doc);
+}
+
+function closeEditor() {
+  editor.hide();
+  $('hud').classList.remove('hidden');
+}
+
+/** Builds what draws the battle from the current scenario and sim. */
+async function show() {
+  world = sim!.view;
+  provinces = scenario.provinces ? new Provinces(scenario.provinces, world.terrain) : null;
+  renderer.hoverProvince = -1;
+  await renderer.load(world, provinces);
+  oob.setScenario(scenario, world);
+}
+
+function fitCamera() {
+  const t = scenario.terrain;
+  const dpr = canvas.width / canvas.clientWidth;
+  cam.x = scenario.camera?.x ?? t.width / 2;
+  cam.y = scenario.camera?.y ?? t.height / 2;
+  cam.zoom = (scenario.camera?.zoom ?? Math.min(canvas.clientWidth / t.width, canvas.clientHeight / t.height)) * dpr;
+}
+
 async function loadScenario(id: string) {
   setRunning(false);
   $('loading').classList.remove('hidden');
-  const entry = SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0];
+  const custom = customs.get(id);
+  const entry = custom ? { id, make: async () => toScenario(custom) } : SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0];
   scenario = await entry.make();
   // Men per circle: the player's saved choice for this battle, else the battle's default (never coarser than authored).
   const authored = Math.max(...scenario.regiments.filter((r) => r.unitType !== 'krupp-gun' && r.unitType !== 'la-hitte-gun').map((r) => r.menPerUnit ?? 1), 1);
@@ -101,23 +173,23 @@ async function loadScenario(id: string) {
   sim?.dispose();
   sim = null;
   if (useWorker) {
-    try { sim = await WorkerSim.start(scenario, entry.id, per); } catch (err) { console.warn('Simulation worker unavailable, running on the main thread:', err); }
+    try { sim = await WorkerSim.start(scenario, entry.id, per, custom); } catch (err) { console.warn('Simulation worker unavailable, running on the main thread:', err); }
   }
   sim ??= new LocalSim(scenario);
-  world = sim.view;
-  provinces = scenario.provinces ? new Provinces(scenario.provinces, world.terrain) : null;
-  renderer.hoverProvince = -1;
-  await renderer.load(world, provinces);
-  oob.setScenario(scenario, world);
-  const t = scenario.terrain;
-  const dpr = canvas.width / canvas.clientWidth;
-  cam.x = scenario.camera?.x ?? t.width / 2;
-  cam.y = scenario.camera?.y ?? t.height / 2;
-  cam.zoom = (scenario.camera?.zoom ?? Math.min(canvas.clientWidth / t.width, canvas.clientHeight / t.height)) * dpr;
+  await show();
+  fitCamera();
+  // Player-made battles have no authored camera: frame the armies rather than the whole map.
+  if (custom?.regiments.length) {
+    const xs = custom.regiments.map((r) => r.x), ys = custom.regiments.map((r) => r.y);
+    const x0 = Math.min(...xs) - 80, x1 = Math.max(...xs) + 80, y0 = Math.min(...ys) - 80, y1 = Math.max(...ys) + 80;
+    cam.x = (x0 + x1) / 2;
+    cam.y = (y0 + y1) / 2;
+    cam.zoom = Math.min(canvas.width / (x1 - x0), canvas.height / (y1 - y0));
+  }
   eventIdx = 0;
   banner.classList.add('hidden');
   caption.classList.add('hidden');
-  ytInput.value = prefs.get('yt:' + scenario.id, '');
+  ytInput.value = custom ? custom.youtube : prefs.get('yt:' + scenario.id, '');
   ytInput.classList.remove('bad');
   await music.set(scenario.music, ytInput.value || null);
   audio.setAmbience(scenario.ambience);
@@ -255,8 +327,24 @@ const zoomAt = (cx: number, cy: number, factor: number) => {
 const ptrs = new Map<number, { x: number; y: number }>();
 const pinch = () => { const [a, b] = [...ptrs.values()]; return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
 canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { mouse = null; hoverDirty = true; } });
-canvas.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); });
-const endPtr = (e: PointerEvent) => { ptrs.delete(e.pointerId); };
+const toWorld = (cx: number, cy: number): [number, number] => {
+  const dpr = canvas.width / canvas.clientWidth;
+  return [(cx * dpr - canvas.width / 2) / cam.zoom + cam.x, (cy * dpr - canvas.height / 2) / cam.zoom + cam.y];
+};
+/** The current gesture, for the battle creator: where it started, and whether the editor or the camera has it. */
+let press = { x: 0, y: 0, used: false, tap: false };
+canvas.addEventListener('pointerdown', (e) => {
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  canvas.setPointerCapture(e.pointerId);
+  if (!editor.active) return;
+  if (ptrs.size === 1) press = { x: e.clientX, y: e.clientY, used: editor.down(...toWorld(e.clientX, e.clientY)), tap: e.button === 0 };
+  else { editor.cancel(); press.used = press.tap = false; }
+});
+const endPtr = (e: PointerEvent) => {
+  if (!ptrs.delete(e.pointerId) || !editor.active || ptrs.size) return;
+  if (e.type === 'pointerup') editor.up(...toWorld(e.clientX, e.clientY), press.tap, press.used);
+  else editor.cancel();
+};
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', endPtr);
 canvas.addEventListener('pointermove', (e) => {
@@ -264,6 +352,12 @@ canvas.addEventListener('pointermove', (e) => {
   hoverDirty = true;
   const p = ptrs.get(e.pointerId);
   if (!p) return;
+  if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) press.tap = false;
+  if (editor.active && press.used && ptrs.size === 1) {
+    p.x = e.clientX; p.y = e.clientY;
+    if (!press.tap) editor.move(...toWorld(e.clientX, e.clientY));
+    return;
+  }
   const dpr = canvas.width / canvas.clientWidth;
   if (ptrs.size === 2) {
     const before = pinch();
@@ -284,17 +378,35 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 const keys = new Set<string>();
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+  if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey) setUiHidden(!document.body.classList.contains('noui'));
+  if (e.key === 'Escape') setUiHidden(false);
   keys.add(e.key.toLowerCase());
-  if (e.key === ' ') { e.preventDefault(); $('briefing').classList.add('hidden'); setRunning(!running); }
+  if (e.key === ' ' && !editor.active) { e.preventDefault(); $('briefing').classList.add('hidden'); setRunning(!running); }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
 playBtn.onclick = () => { $('briefing').classList.add('hidden'); setRunning(!running); };
 $('bGo').onclick = () => { $('briefing').classList.add('hidden'); setRunning(true); };
 $('info').onclick = () => showBriefing();
+$('edit').onclick = () => openEditor(structuredClone(customs.get(scenario.id) ?? newDoc()));
 $('restart').onclick = () => { music.stop(); void loadScenario(scenario.id); };
 speedSel.onchange = () => { speed = parseFloat(speedSel.value); };
+// Settings row: open by default on a computer, folded away on a phone.
+const settingsBar = $('settingsBar');
+const showSettings = (on: boolean) => { settingsBar.classList.toggle('hidden', !on); $('settings').classList.toggle('on', on); };
+showSettings(prefs.get('settings', window.innerWidth > 760 ? '1' : '0') === '1');
+$('settings').onclick = () => {
+  const on = settingsBar.classList.contains('hidden');
+  showSettings(on);
+  prefs.set('settings', on ? '1' : '0');
+};
+// Hide UI leaves only the map (and a button to bring the rest back).
+const setUiHidden = (on: boolean) => { document.body.classList.toggle('noui', on); hoverDirty = true; };
+$('hideUi').onclick = () => setUiHidden(true);
+$('showUi').onclick = () => setUiHidden(false);
+forcesEl.onclick = () => forcesEl.classList.toggle('mini');
+forcesEl.classList.toggle('mini', window.innerWidth <= 760);
 const provChk = $<HTMLInputElement>('provinces');
 provChk.checked = prefs.get('provinces', '1') === '1';
 showProvinces = renderer.showProvinces = provChk.checked;
@@ -332,10 +444,32 @@ ytInput.onchange = async () => {
   const v = ytInput.value.trim();
   if (v && !parseYouTube(v)) { ytInput.classList.add('bad'); return; }
   ytInput.classList.remove('bad');
-  prefs.set('yt:' + scenario.id, v);
+  const custom = customs.get(scenario.id);
+  if (custom) { custom.youtube = v; saveCode(custom.id, await encode(custom)); }
+  else prefs.set('yt:' + scenario.id, v);
   await music.set(scenario.music, v || null);
   if (running) void music.play();
 };
+
+/** A shared battle link (#b=...) is added to the player's battles. Returns its id. */
+async function openSharedLink(): Promise<string | null> {
+  if (!location.hash.startsWith('#b=')) return null;
+  const code = location.hash.slice(3);
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const d = await decode(code);
+    const mine = customs.get(d.id);
+    // Never overwrite a saved battle with a different one of the same id.
+    if (mine && (await encode(mine)) !== (await encode(d))) d.id = newId();
+    customs.set(d.id, d);
+    saveCode(d.id, await encode(d));
+    return d.id;
+  } catch (err) {
+    console.error(err);
+    window.alert('That battle link is damaged or incomplete.');
+    return null;
+  }
+}
 
 async function start() {
   try {
@@ -347,14 +481,18 @@ async function start() {
     $('loading').classList.add('hidden');
     return;
   }
-  for (const s of SCENARIOS) {
-    const o = document.createElement('option');
-    o.value = s.id; o.textContent = s.title;
-    scenarioSel.appendChild(o);
+  for (const code of Object.values(codes())) {
+    try { const d = await decode(code); customs.set(d.id, d); } catch (err) { console.warn(err); }
   }
+  const shared = await openSharedLink();
+  fillScenarioList();
   resize();
   window.addEventListener('resize', resize);
-  await loadScenario(prefs.get('scenario', SCENARIOS[0].id));
+  await loadScenario(shared ?? prefs.get('scenario', SCENARIOS[0].id));
+  window.addEventListener('hashchange', async () => {
+    const id = await openSharedLink();
+    if (id) { closeEditor(); fillScenarioList(); void loadScenario(id); }
+  });
 
   let last = performance.now();
   let acc = 0, hudT = 0;
@@ -378,6 +516,7 @@ async function start() {
     audio.update(world, cam, canvas.width, canvas.height, dt, running);
     renderer.render(cam, now / 1000);
     drawRegionLabels(labelCtx, provinces, cam, showProvinces);
+    editor.overlay(labelCtx);
     hudT += dt;
     oob.updateMarkers(cam, canvas);
     if (hudT > 0.25) { hudT = 0; updateHud(); oob.update(); hoverDirty = true; }

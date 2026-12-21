@@ -43,6 +43,7 @@ Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm in
 | `src/scenarios/` | The battles as data: factions, regiments with timed `orders`, captions (`events`), `timeLimit`, camera. |
 | `src/map/provinces.ts` | Named provinces and regions (HOI4 style): which province a point is in, and the curved region labels fitted to each region's shape. |
 | `src/map/labels.ts` | Draws the region names on the `#labels` 2D canvas over the WebGPU view. |
+| `src/scenarios/custom.ts`, `src/ui/editor.ts`, `src/ui/store.ts` | The battle creator: the saved battle document (validation, share codes), its panel and map gestures, and localStorage. See "Battle creator". |
 | `src/ui/oob.ts` | Order of battle panel, commander markers on the map, commander hover cards, commanders in the briefing. |
 | `src/main.ts` | UI: battle menu, Play, speed, briefing, HUD, camera controls, settings saved in localStorage under `abd:`. |
 | `tools/build_terrain.py` | Rebuilds `public/data/*.bin/json` from the DEM tiles: `python tools/build_terrain.py slivnitsa campaign1885` builds only the named maps. |
@@ -105,6 +106,12 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Trenches:** `terrain.trenches` polylines. Men in them take 0.3 of missile damage (0.4 from cannon) unless their regiment is advancing or charging.
 - **Fast moves:** `OrderChange.speed` (m/s before `speedFactor`) for railway moves and forced marches.
 
+## Battle creator
+- **✎ Create** in the top bar. Tabs: Map (name, description, YouTube music, size, men per circle, march speed, save/open files), Terrain (raise, lower, set height, smooth, random hills; below 0 m is water), Factions (colour, flag, side), Units (place, drag, edit, commander name), Regions (provinces and region names).
+- A custom battle is a `BattleDoc`; `toScenario` turns it into a normal `Scenario`, so the simulation and renderer treat it like a premade one. The worker is sent the document itself.
+- Saved in localStorage (`abd:custom`) on every change. Shared as a `#b=<code>` link (gzip + base64url) or a `.battle` file. Codes are untrusted: everything goes through `check` in `custom.ts`. **A new field must be added there too**, or it is dropped on load.
+- Not in the creator yet: trenches, walls, wire, ice, timed orders and waypoints, captions, time limits, real-world terrain.
+
 ## Swapping assets
 
 - **Units:** `public/art/units/<unit-id>.svg`. The viewBox is `-3 -3 6 6` (1 unit = 1 metre), facing right, with `class="tint"` for faction colour.
@@ -134,6 +141,11 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-21: Battle creator and UI tidy-up
+- **Battle creator** in the browser, on PC and phone (see "Battle creator").
+- **UI:** settings row folds away behind ⚙ (closed by default on phones, where it was unreachable before); compact phone top bar; side totals fold on tap; the briefing scrolls with Begin always in view; **Hide UI** (⛶ button or H; ☰ or Esc brings it back).
+- No simulation or premade battle changes, so the battles were not re-run.
 
 ### 2026-12-20: Planes fly like planes
 - Boyan: the A-10s and jets looked like VTOL, and strikes should be visible. `UnitType.jet` ('gun' or 'bombs'): `World.flyJet` keeps the flight moving, turning with a wide radius (30 m A-10, 45 m strike jet) onto the enemy nearest its waypoint, running over him, extending and coming round again. Apaches still hover.
@@ -229,5 +241,5 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - WebGPU renderer (height-coloured terrain, instanced sprites), simulation core, first test battles, camera controls.
 
 ## Next up
-- Battle creator (terrain, units, factions in the browser), including drawing and naming provinces.
+- Creator extras: trenches and walls, timed orders, captions, starting from real terrain.
 - More premade battles.

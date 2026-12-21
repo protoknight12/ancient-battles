@@ -23,6 +23,8 @@ export class Renderer {
   private terrainBind!: GPUBindGroup;
   private spriteBind!: GPUBindGroup;
   private iceTex!: GPUTexture;
+  private heightTex!: GPUTexture;
+  private atlasKey = '';
   private instBuf!: GPUBuffer;
   private instCap = 0;
   private inst = new Float32Array(0);
@@ -76,16 +78,10 @@ export class Renderer {
     this.world = world;
     const t = world.terrain.def;
 
-    const hm = d.createTexture({ size: [t.cols, t.rows], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    d.queue.writeTexture({ texture: hm }, t.elevation as Float32Array<ArrayBuffer>, { bytesPerRow: t.cols * 4 }, [t.cols, t.rows]);
-    let minH = Infinity, maxH = -Infinity;
-    for (let i = 0; i < t.elevation.length; i++) { const h = t.elevation[i]; if (h < minH) minH = h; if (h > maxH) maxH = h; }
-    const relief = maxH - Math.max(minH, t.seaLevel);
-    // Flat maps get stretched colours so small rises still read as height.
-    this.relief = {
-      contourStep: relief > 800 ? 50 : relief > 300 ? 20 : relief > 80 ? 10 : relief > 25 ? 2 : 1,
-      rampScale: Math.min(30, Math.max(1, 350 / Math.max(relief, 1))),
-    };
+    this.heightTex?.destroy();
+    this.iceTex?.destroy();
+    this.heightTex = d.createTexture({ size: [t.cols, t.rows], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    this.updateHeights();
     const tr = world.terrain;
     this.iceTex = d.createTexture({ size: [tr.iceCols, tr.iceRows], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     tr.iceDirty = true;
@@ -95,13 +91,18 @@ export class Renderer {
       layout: this.terrainPipe.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: this.uniform } },
-        { binding: 1, resource: hm.createView() },
+        { binding: 1, resource: this.heightTex.createView() },
         { binding: 2, resource: this.iceTex.createView() },
         { binding: 3, resource: { buffer: this.provBuf } },
       ],
     });
 
+    // The atlas only depends on the unit types and flags, so redrawing an edited battle keeps it.
+    const atlasKey = world.typeList.length + world.factions.map(flagKey).join();
+    if (atlasKey === this.atlasKey) return;
     this.atlas = await buildAtlas(world.typeList, world.factions);
+    this.atlasColor?.destroy();
+    this.atlasMask?.destroy();
     this.atlasColor = this.uploadMipmapped(this.atlas.color);
     this.atlasMask = this.uploadMipmapped(this.atlas.mask);
     const code = spriteWGSL.replace('ATLAS_COLS', this.atlas.cols.toFixed(1)).replace('ATLAS_ROWS', this.atlas.rows.toFixed(1));
@@ -140,6 +141,21 @@ export class Renderer {
         { binding: 3, resource: this.sampler },
       ],
     });
+    this.atlasKey = atlasKey;
+  }
+
+  /** Re-upload the heightmap (the battle creator changes it in place). */
+  updateHeights() {
+    const t = this.world.terrain.def;
+    this.device.queue.writeTexture({ texture: this.heightTex }, t.elevation as Float32Array<ArrayBuffer>, { bytesPerRow: t.cols * 4 }, [t.cols, t.rows]);
+    let minH = Infinity, maxH = -Infinity;
+    for (let i = 0; i < t.elevation.length; i++) { const h = t.elevation[i]; if (h < minH) minH = h; if (h > maxH) maxH = h; }
+    const relief = maxH - Math.max(minH, t.seaLevel);
+    // Flat maps get stretched colours so small rises still read as height.
+    this.relief = {
+      contourStep: relief > 800 ? 50 : relief > 300 ? 20 : relief > 80 ? 10 : relief > 25 ? 2 : 1,
+      rampScale: Math.min(30, Math.max(1, 350 / Math.max(relief, 1))),
+    };
   }
 
   /** Uploads a canvas with a hand-built mip chain (canvas downscaling). */

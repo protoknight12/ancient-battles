@@ -6,6 +6,7 @@
 import { SCENARIOS } from '../scenarios';
 import { World } from './world';
 import { withMenPerCircle } from '../scenarios/scale';
+import { toScenario } from '../scenarios/custom';
 import { FORMS, ORDERS, REG_FIELDS, type FromWorker, type Snapshot, type ToWorker } from './protocol';
 
 let world: World | null = null;
@@ -58,7 +59,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   try {
     if (m.type === 'init') {
       const entry = SCENARIOS.find((s) => s.id === m.id) ?? SCENARIOS[0];
-      const w = new World(withMenPerCircle(await entry.make(), m.per), m.seed);
+      const w = new World(withMenPerCircle(m.custom ? toScenario(m.custom) : await entry.make(), m.per), m.seed);
       world = w;
       const { snap, transfer } = snapshot(w, 0);
       post({ type: 'ready', n: w.n, typeList: w.typeList, factions: w.factions, regiments: w.regiments, type_: w.type.slice(), faction: w.faction.slice(), snap }, transfer);
