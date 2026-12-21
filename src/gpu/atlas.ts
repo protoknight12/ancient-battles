@@ -1,4 +1,5 @@
 import type { FactionDef, UnitType } from '../sim/types';
+import { flagSvg } from '../scenarios/flagDesign';
 
 /**
  * Builds the sprite atlas from the SVG art in public/art. Units are drawn in
@@ -87,7 +88,7 @@ function fallbackUnit(c: CanvasRenderingContext2D) {
 }
 
 export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Promise<Atlas> {
-  const flags = [...new Set(factions.map(flagKey))];
+  const flags = [...new Map(factions.map((f) => [flagKey(f), f])).values()];
   const total = types.length + flags.length + 11;
   const rows = Math.ceil(total / COLS);
   const mk = () => {
@@ -115,14 +116,14 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
   for (const t of types) { unitCell.set(t.id, cell); jobs.push(drawSvgCell(cell++, `units/${t.id}.svg`)); }
 
   const flagCell = new Map<string, number>();
-  for (const key of flags) {
-    const i = cell++;
+  for (const f of flags) {
+    const key = flagKey(f), i = cell++;
     flagCell.set(key, i);
     jobs.push((async () => {
-      const [file, col, tint] = key.split('|');
+      const file = f.flag, col = f.color, tint = f.design || f.flagTint;
       // A flag is flags/<name>.svg, or a picture if the faction names one with its extension (e.g. 'sparta.png').
-      const picture = /\.(png|jpe?g|webp|gif)$/i.test(file);
-      let svg = picture ? null : await fetchText(base() + `flags/${file.replace(/\.svg$/i, '')}.svg`);
+      const picture = !f.design && /\.(png|jpe?g|webp|gif)$/i.test(file);
+      let svg = f.design ? flagSvg(f.design) : picture ? null : await fetchText(base() + `flags/${file.replace(/\.svg$/i, '')}.svg`);
       const pic = picture ? await loadImage(base() + `flags/${file}`) : null;
       const [x, y] = pos(i);
       const S = CELL_PX;
@@ -134,7 +135,7 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
       c.beginPath(); c.arc(x + 0.08 * S, y + 0.045 * S, 0.03 * S, 0, Math.PI * 2);
       c.fillStyle = '#e9b949'; c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); c.fill();
       if (!svg && !pic) { c.fillStyle = col; c.fillRect(x + 0.1 * S, y + 0.07 * S, 0.82 * S, 0.54 * S); return; }
-      if (svg && tint === '1') svg = svg.split('#7d1f5a').join(col);
+      if (svg && tint) svg = svg.split('#7d1f5a').join(col);
       const img = pic ?? (await svgImage(svg!));
       // Keep the flag's own proportions, hanging from the top of the pole.
       const aspect = (svg ? svgAspect(svg) : null) ?? (img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1.5);
@@ -180,5 +181,5 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
 }
 
 export function flagKey(f: FactionDef) {
-  return `${f.flag}|${f.color}|${f.flagTint ? 1 : 0}`;
+  return `${f.flag}|${f.color}|${f.flagTint ? 1 : 0}|${f.design ? JSON.stringify(f.design) : ''}`;
 }

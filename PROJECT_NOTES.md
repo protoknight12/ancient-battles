@@ -142,6 +142,10 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 
 ## Changelog
 
+### 2026-12-21: Flag creator
+- In the battle creator: Factions tab, **Make flag**. Layouts, three colours (or the faction colour, marked `class="tint"`), up to 12 emblems (stars, crescent, crosses, eagle, sun, shapes, lambda, letters) with position, size, turn and colour, live preview, SVG download. Works on phones.
+- `src/scenarios/flagDesign.ts` (design data and `flagSvg`), `src/ui/flagEditor.ts` (the pane). A faction's `design` is saved in the battle and share link and checked in `custom.ts`; only the data is stored, never SVG. A downloaded SVG dropped into `public/art/flags/` works as a normal flag.
+
 ### 2026-12-21: Regiments keep their own ground
 - **Why they mixed:** fewer men per circle made every block wider by the square root of the extra circles, but the regiments stayed where they were, so neighbours stood inside each other (Spartans and Thespians at 2 men per circle).
 - **Now:** a phalanx keeps its authored frontage and gets deeper instead; follower offsets grow with the blocks (the ice wedge). `World.separate` edges apart any two same-side blocks that overlap, at deployment and during the battle, for every formation except loose, column and orb (followers, routed, engaged and withdrawing regiments are left alone). Some Desert Sabre 24th Infantry vehicles still overlap, and a sliver of the sergeants and Dorpat knights on the ice.

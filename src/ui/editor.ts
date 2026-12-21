@@ -13,6 +13,7 @@ import {
   type BattleDoc,
 } from '../scenarios/custom';
 import { codes, saveCode, removeCode } from './store';
+import { flagDesigner } from './flagEditor';
 
 export interface EditorHost {
   renderer: Renderer;
@@ -60,6 +61,8 @@ export class Editor {
   private selReg = -1;
   private selProv = -1;
   private faction = 0;
+  /** Faction whose flag is being designed, or -1. */
+  private flagOf = -1;
   private region = 0;
   private adding = false;
   private unit = { unitType: 'hoplite', men: 200 };
@@ -82,7 +85,7 @@ export class Editor {
     this.doc = doc;
     this.last = structuredClone(doc);
     this.undoStack = [];
-    this.selReg = this.selProv = -1;
+    this.selReg = this.selProv = this.flagOf = -1;
     this.faction = this.region = 0;
     this.adding = false;
     this.say('');
@@ -135,7 +138,7 @@ export class Editor {
     if (!prev) return;
     this.doc = prev;
     this.last = structuredClone(prev);
-    this.selReg = this.selProv = -1;
+    this.selReg = this.selProv = this.flagOf = -1;
     this.faction = Math.min(this.faction, prev.factions.length - 1);
     this.region = Math.max(0, Math.min(this.region, prev.regions.length - 1));
     void this.save();
@@ -321,7 +324,7 @@ export class Editor {
   private build() {
     const scroll = this.body.scrollTop;
     const tabs = (['Map', 'Terrain', 'Factions', 'Units', 'Regions'] as Tab[]).map((t) =>
-      button(t, () => { this.tab = t; this.adding = false; this.collapsed = false; this.say(''); this.build(); }, t === this.tab ? 'on' : ''));
+      button(t, () => { this.tab = t; this.flagOf = -1; this.adding = false; this.collapsed = false; this.say(''); this.build(); }, t === this.tab ? 'on' : ''));
     const bar = el('div', { className: 'ed-row' },
       button('▶ Play', () => this.play(), 'ed-play'),
       button('↶ Undo', () => this.undo()),
@@ -461,11 +464,16 @@ export class Editor {
 
   private factionPane(): Node[] {
     const d = this.doc;
+    const designing = d.factions[this.flagOf];
+    if (designing) {
+      return flagDesigner(designing, () => this.commit(false), () => { this.flagOf = -1; this.build(); }, () => this.build());
+    }
     const rows = d.factions.map((f, i) => el('div', { className: 'ed-card' },
       field('Name', input('text', f.name, (v) => { f.name = v; this.commit(false); }, { maxLength: 40 })),
       el('div', { className: 'ed-row' },
         input('color', f.color, (v) => { f.color = v; this.commit(false); }, { title: 'Colour' }),
-        select(FLAGS.map((n) => [n, n] as [string, string]), f.flag, (v) => { f.flag = v; this.commit(false); }),
+        ...(f.design ? [] : [select(FLAGS.map((n) => [n, n] as [string, string]), f.flag, (v) => { f.flag = v; this.commit(false); })]),
+        button(f.design ? 'Edit flag' : 'Make flag', () => { this.flagOf = i; this.build(); }),
         select<0 | 1>([[0, 'First side'], [1, 'Second side']], f.side, (v) => { f.side = v; this.commit(false); }),
         ...(d.factions.length > 1 ? [button('✕', () => {
           if (d.regiments.some((r) => r.faction === i)) { this.say('Remove this faction\'s regiments first.'); return; }

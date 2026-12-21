@@ -108,6 +108,8 @@ label { display: flex; align-items: center; gap: 4px; }
 .ed-card { display: flex; flex-direction: column; gap: 5px; border: 1px solid #5a4a30; border-radius: 5px; padding: 6px; }
 .ed-hint { color: #b9ab90; font-size: 12px; line-height: 1.35; }
 .ed-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #b9a477; }
+.ed-flag { width: 100%; max-width: 240px; align-self: center; position: sticky; top: 0; z-index: 1; }
+.ed-body label.ed-check { flex-direction: row; align-items: center; gap: 4px; }
 .ed-msg { color: #f0c060; } .ed-msg:empty { display: none; }
 #editor button.on { background: #6a5428; border-color: #c9a55a; }
 .ed-tabs button { flex: 1; padding-left: 4px; padding-right: 4px; }

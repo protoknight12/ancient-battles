@@ -5,6 +5,7 @@
  */
 import type { Formation, Order, Scenario } from '../sim/types';
 import { UNIT_TYPES } from '../sim/unitTypes';
+import { EMBLEMS, LAYOUTS, MAX_EMBLEMS, TINT, type FlagDesign } from './flagDesign';
 
 export const FLAGS = ['sparta', 'persia', 'thebes', 'thespiae', 'corinth', 'arcadia', 'locris', 'teutonic', 'dorpat', 'denmark',
   'novgorod', 'suzdal', 'bulgaria', 'serbia', 'russia', 'russia-1877', 'samara', 'ottoman', 'german-empire', 'usa', 'uk',
@@ -34,7 +35,7 @@ export interface BattleDoc {
   /** March speed multiplier. */
   speed: number;
   youtube: string;
-  factions: { name: string; color: string; flag: string; side: 0 | 1 }[];
+  factions: { name: string; color: string; flag: string; side: 0 | 1; design?: FlagDesign }[];
   regiments: {
     name: string; faction: number; unitType: string;
     /** Men (or guns, for crewed weapons). */
@@ -109,6 +110,21 @@ const list = <T>(v: unknown, max: number, f: (o: Record<string, unknown>) => T):
   Array.isArray(v) && v.length <= max ? v.map((x) => f(obj(x))) : fail('list');
 const oneOf = <T>(v: unknown, all: readonly T[]): T => (all.includes(v as T) ? (v as T) : fail('choice ' + String(v).slice(0, 30)));
 
+const colour = (v: unknown) => (/^#[0-9a-f]{6}$/i.test(str(v)) ? str(v) : fail('colour'));
+const paint = (v: unknown) => (v === TINT ? TINT : colour(v));
+function design(raw: unknown): FlagDesign {
+  const o = obj(raw);
+  if (!Array.isArray(o.colors) || o.colors.length !== 3) fail('flag colours');
+  return {
+    layout: oneOf(o.layout, LAYOUTS),
+    colors: (o.colors as unknown[]).map(paint),
+    emblems: list(o.emblems, MAX_EMBLEMS, (e) => ({
+      shape: oneOf(e.shape, EMBLEMS), text: str(e.text, 4), color: paint(e.color),
+      x: num(e.x, 0, 150), y: num(e.y, 0, 100), size: num(e.size, 4, 140), rot: num(e.rot, -180, 180),
+    })),
+  };
+}
+
 /** Returns a clean copy of an untrusted battle (heights passed separately), or throws. */
 export function check(raw: unknown, h: Int16Array): BattleDoc {
   const o = obj(raw);
@@ -119,9 +135,10 @@ export function check(raw: unknown, h: Int16Array): BattleDoc {
   if (!/^custom-[a-z0-9]+$/.test(id)) fail('id');
   const factions = list(o.factions, MAX_FACTIONS, (f) => ({
     name: str(f.name, 40),
-    color: /^#[0-9a-f]{6}$/i.test(str(f.color)) ? str(f.color) : fail('colour'),
+    color: colour(f.color),
     flag: oneOf(f.flag, FLAGS),
     side: oneOf(f.side, [0, 1] as const),
+    ...(f.design !== undefined && { design: design(f.design) }),
   }));
   if (!factions.length) fail('no factions');
   const regions = list(o.regions, MAX_PROV, (r) => ({ name: str(r.name, 40), water: r.water === true }));

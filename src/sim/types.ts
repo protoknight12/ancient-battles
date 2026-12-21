@@ -172,6 +172,8 @@ export interface FactionDef {
   flag: string;
   /** Replace the flag's #7d1f5a field with the faction colour. */
   flagTint?: boolean;
+  /** A flag made in the flag creator, drawn instead of the file. */
+  design?: import('../scenarios/flagDesign').FlagDesign;
   side: number;
 }
 
