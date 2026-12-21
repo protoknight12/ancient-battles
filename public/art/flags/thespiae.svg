@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Thespiae: the crescent moon from Thespian coins. -->
+  <rect x="3" y="3" width="144" height="94" rx="3" fill="#24456e" stroke="#2a1f17" stroke-width="5"/>
+  <path d="M90 18 A33 33 0 1 0 90 82 A26 26 0 1 1 90 18 Z" fill="#f4ead2" stroke="#2a1f17" stroke-width="5" stroke-linejoin="round"/>
+</svg>

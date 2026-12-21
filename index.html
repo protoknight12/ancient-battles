@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="icon" href="data:,">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ancient Battles Dioramas</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <canvas id="labels"></canvas>
+  <div id="provTip" class="hidden"></div>
+  <div id="cmdLayer"></div>
+  <div id="cmdCard" class="hidden"></div>
+  <div id="hud">
+    <div class="col">
+      <div class="bar">
+        <select id="scenario"></select>
+        <button id="play">▶ Play</button>
+        <button id="restart">⟲ Restart</button>
+        <label title="How many men one circle stands for. Fewer men per circle is closer to real numbers but needs a faster computer.">Men per circle
+          <select id="detail"></select>
+        </label>
+        <label>Speed
+          <select id="speed">
+            <option value="0.25">¼×</option>
+            <option value="0.5">½×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+          </select>
+        </label>
+        <button id="info" title="Briefing">ⓘ</button>
+      </div>
+      <div class="bar small">
+        <label><input type="checkbox" id="contours" checked /> Contours</label>
+        <label title="Province borders, names on hover and region names"><input type="checkbox" id="provinces" checked /> Provinces</label>
+        <label title="Commanders' names on the map"><input type="checkbox" id="commanders" checked /> Commanders</label>
+        <label title="Battle sounds"><input type="checkbox" id="sound" checked /> Sound</label>
+        <input type="range" id="volume" min="0" max="1" step="0.05" value="0.7" title="Sound volume" />
+        <label title="Play music when the battle starts"><input type="checkbox" id="music" checked /> Music</label>
+        <input type="range" id="musicVolume" min="0" max="1" step="0.05" value="0.6" title="Music volume" />
+        <input type="url" id="youtube" placeholder="Paste a YouTube link for this battle's music" />
+        <span id="clock"></span>
+      </div>
+    </div>
+    <div class="col right">
+      <div id="forces"></div>
+      <div id="oob"></div>
+    </div>
+  </div>
+  <div id="caption" class="hidden"></div>
+  <div id="banner" class="hidden"></div>
+  <div id="briefing" class="hidden">
+    <div class="card">
+      <h1 id="bTitle"></h1>
+      <div id="bDate"></div>
+      <p id="bDesc"></p>
+      <div id="bCmds"></div>
+      <ul id="bNotes"></ul>
+      <button id="bGo">Begin</button>
+    </div>
+  </div>
+  <div id="ytbox" class="hidden"><div class="player"></div></div>
+  <div id="loading">Loading…</div>
+  <div id="error" class="hidden"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

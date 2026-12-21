@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Opuntian Locrians: the Evening Star (Hesperos), which Strabo says was engraved on their public seal. -->
+  <rect x="3" y="3" width="144" height="94" rx="3" fill="#1f5a4a" stroke="#2a1f17" stroke-width="5"/>
+  <path d="M75 14 L81 41 L105 28 L88 49 L113 56 L86 59 L97 84 L75 66 L53 84 L64 59 L37 56 L62 49 L45 28 L69 41 Z" fill="#f0c040" stroke="#2a1f17" stroke-width="4" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- persian-archer: 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.02" cy="0" r="0.3" fill="#e8dcc0" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.696 -0.553A0.68 0.68 0 0 1 0.696 0.553" fill="none" stroke="#2a1f17" stroke-width="0.34" stroke-linecap="round"/>
+<path d="M0.696 -0.553A0.68 0.68 0 0 1 0.696 0.553" fill="none" stroke="#a8713f" stroke-width="0.12" stroke-linecap="round"/>
+<path d="M0.696 -0.553L0.32 0L0.696 0.553" fill="none" stroke="#2a1f17" stroke-width="0.03"/>
+<path d="M0.32 0L1.12 0" fill="none" stroke="#2a1f17" stroke-width="0.26" stroke-linecap="round"/>
+<path d="M0.32 0L1.12 0" fill="none" stroke="#7a4f2a" stroke-width="0.04" stroke-linecap="round"/>
+<circle cx="0.92" cy="0" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.34" cy="0" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

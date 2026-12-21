@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Teutonic Order (its Livonian branch fought at Lake Peipus): black cross on white. -->
+  <rect x="3" y="3" width="144" height="94" rx="2" fill="#f4f1e8" stroke="#2a1f17" stroke-width="5"/>
+  <path d="M64 3 H86 V39 H147 V61 H86 V97 H64 V61 H3 V39 H64 Z" fill="#141414"/>
+  <rect x="3" y="3" width="144" height="94" rx="2" fill="none" stroke="#2a1f17" stroke-width="5"/>
+</svg>

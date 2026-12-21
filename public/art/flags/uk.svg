@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+<!-- United Kingdom. -->
+<rect x="3" y="3" width="144" height="94" fill="#012169"/><path d="M5 5L145 95M145 5L5 95" stroke="#fff" stroke-width="18"/><path d="M5 5L145 95M145 5L5 95" stroke="#c8102e" stroke-width="6"/><path d="M75 4V96M4 50H146" stroke="#fff" stroke-width="30"/><path d="M75 4V96M4 50H146" stroke="#c8102e" stroke-width="18"/>
+<rect x="3" y="3" width="144" height="94" rx="2" fill="none" stroke="#2a1f17" stroke-width="5"/>
+</svg>

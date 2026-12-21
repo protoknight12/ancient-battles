@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+<!-- Egypt: red, white and black with the golden eagle of Saladin (simplified). -->
+<rect x="3" y="3" width="144" height="31.3" fill="#ce1126"/><rect x="3" y="34.3" width="144" height="31.4" fill="#fff"/><rect x="3" y="65.7" width="144" height="31.3" fill="#111"/><path d="M75 37l5 5 9-2-4 13-6 3 3 8H68l3-8-6-3-4-13 9 2z" fill="#c09300" stroke="#2a1f17" stroke-width="1.5"/>
+<rect x="3" y="3" width="144" height="94" rx="2" fill="none" stroke="#2a1f17" stroke-width="5"/>
+</svg>

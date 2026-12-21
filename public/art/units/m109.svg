@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- m109: M109 self-propelled howitzer. 1 unit = 1 metre, facing right (+x). class="tint" takes the faction colour. -->
+<rect x="-1.5" y="-1.25" width="3.0" height="0.5" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.5" y="0.75" width="3.0" height="0.5" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.35" y="-0.9" width="2.7" height="1.8" rx="0.25" fill="#cdb179" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.2" y="-0.75" width="0.45" height="1.5" rx="0.08" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<rect x="-1.2" y="-0.8" width="1.7" height="1.6" rx="0.15" fill="#cdb179" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.2 0 L2.7 0" fill="none" stroke="#2a1f17" stroke-width="0.36" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.2 0 L2.7 0" fill="none" stroke="#5d6066" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="2.45" y="-0.2" width="0.3" height="0.4" rx="0.05" fill="#5d6066" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.7" cy="0" r="0.36" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.7" cy="0" r="0.19" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+</svg>

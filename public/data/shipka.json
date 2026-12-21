@@ -1,0 +1,14 @@
+{
+ "cols": 1227,
+ "rows": 1521,
+ "width": 9810.2,
+ "height": 12163.1,
+ "seaLevel": -100.0,
+ "source": "Copernicus GLO-30 DEM (c) DLR/Airbus, ESA",
+ "box": {
+  "lat0": 42.69,
+  "lat1": 42.8,
+  "lon0": 25.265,
+  "lon1": 25.385
+ }
+}

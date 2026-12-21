@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Achaemenid royal standard: a golden falcon with outspread wings (Xenophon, Cyropaedia 7.1.4). The field colour #7d1f5a is replaced by each Persian contingent's colour. -->
+  <rect x="3" y="3" width="144" height="94" rx="2" fill="#7d1f5a" stroke="#2a1f17" stroke-width="5"/>
+  <g fill="#e9b949" stroke="#2a1f17" stroke-width="3">
+    <path d="M10 10 h10 l-5 8z M30 10 h10 l-5 8z M50 10 h10 l-5 8z M70 10 h10 l-5 8z M90 10 h10 l-5 8z M110 10 h10 l-5 8z M130 10 h10 l-5 8z"/>
+    <path d="M10 90 h10 l-5 -8z M30 90 h10 l-5 -8z M50 90 h10 l-5 -8z M70 90 h10 l-5 -8z M90 90 h10 l-5 -8z M110 90 h10 l-5 -8z M130 90 h10 l-5 -8z"/>
+  </g>
+  <g stroke="#2a1f17" stroke-width="3" stroke-linejoin="round" fill="#f2c14e">
+    <!-- wings -->
+    <path d="M70 46 C58 34 40 28 22 30 C28 34 30 37 28 40 C34 40 36 43 33 46 C40 46 42 49 39 52 C48 52 58 52 70 54 Z"/>
+    <path d="M80 46 C92 34 110 28 128 30 C122 34 120 37 122 40 C116 40 114 43 117 46 C110 46 108 49 111 52 C102 52 92 52 80 54 Z"/>
+    <!-- tail -->
+    <path d="M69 62 L64 80 L72 76 L75 82 L78 76 L86 80 L81 62 Z"/>
+    <!-- body and head -->
+    <ellipse cx="75" cy="52" rx="10" ry="14"/>
+    <circle cx="75" cy="34" r="7"/>
+    <path d="M80 33 L88 36 L80 38 Z" fill="#d98c2b"/>
+  </g>
+  <circle cx="76.5" cy="33" r="1.6" fill="#2a1f17"/>
+</svg>

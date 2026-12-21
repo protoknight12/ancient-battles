@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- German MG 08 on its sled mount, and a gunner with respirator pad. 1 unit = 1 metre, facing right (+x). class="tint" takes the faction colour. -->
+<circle cx="-0.6" cy="0" r="0.46" fill="#f6f2e6" stroke-width="0.22" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.65" cy="0" r="0.29" fill="#7d8270" stroke-width="0.12" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" />
+<circle cx="-0.65" cy="0" r="0.11" fill="#ffffff" stroke-width="0.12" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M0.5 0L0.1 -0.6" fill="none" stroke="#2a1f17" stroke-width="0.2" stroke-linecap="round"/><path d="M0.5 0L0.1 -0.6" fill="none" stroke="#5d4630" stroke-width="0.08" stroke-linecap="round"/>
+<path d="M0.5 0L0.1 0.6" fill="none" stroke="#2a1f17" stroke-width="0.2" stroke-linecap="round"/><path d="M0.5 0L0.1 0.6" fill="none" stroke="#5d4630" stroke-width="0.08" stroke-linecap="round"/>
+<path d="M0.15 -0.14 L1.1 -0.12 L1.1 0.12 L0.15 0.14 Z" fill="#6b6f75" stroke-width="0.14" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" />
+<path d="M1.1 0L1.7 0" fill="none" stroke="#2a1f17" stroke-width="0.16" stroke-linecap="round"/><path d="M1.1 0L1.7 0" fill="none" stroke="#5d6066" stroke-width="0.06" stroke-linecap="round"/>
+<path d="M0.2 0.18 L0.65 0.18 L0.65 0.45 L0.2 0.45 Z" fill="#6b7048" stroke-width="0.14" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" />
+<circle cx="-0.02" cy="-0.16" r="0.2" fill="#f6f2e6" stroke-width="0.16" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.02" cy="0.16" r="0.2" fill="#f6f2e6" stroke-width="0.16" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

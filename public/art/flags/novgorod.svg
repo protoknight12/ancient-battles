@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Prince Alexander's Novgorod host: a crimson Rus war banner (stiag) with the Saviour Not Made by Hands (Spas Nerukotvorny). -->
+  <path d="M3 3 H120 L147 22 L118 30 L147 44 L112 54 L60 97 H3 Z" fill="#a51c1c" stroke="#2a1f17" stroke-width="5" stroke-linejoin="round"/>
+  <g stroke="#2a1f17" stroke-width="3" stroke-linejoin="round">
+    <circle cx="45" cy="45" r="27" fill="#e9b949"/>
+    <path d="M45 18 V72 M18 45 H72" stroke="#b9862a" stroke-width="5"/>
+    <circle cx="45" cy="45" r="27" fill="none"/>
+    <ellipse cx="45" cy="47" rx="13" ry="17" fill="#e8c8a0"/>
+    <path d="M32 40 Q45 22 58 40 Q56 31 45 29 Q34 31 32 40 Z" fill="#6a3d1e"/>
+    <path d="M33 52 Q35 68 45 70 Q55 68 57 52 Q51 60 45 60 Q39 60 33 52 Z" fill="#6a3d1e"/>
+    <path d="M39 44 h4 M47 44 h4" stroke-width="2.5"/>
+    <path d="M45 46 V53" stroke-width="2"/>
+  </g>
+</svg>

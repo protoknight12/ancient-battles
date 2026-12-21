@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+<!-- Iraq, January 1991: red, white and black with three green stars and the takbir between them (script simplified). -->
+<rect x="3" y="3" width="144" height="31.3" fill="#ce1126"/><rect x="3" y="34.3" width="144" height="31.4" fill="#fff"/><rect x="3" y="65.7" width="144" height="31.3" fill="#111"/><polygon points="40.0,39.0 42.6,46.4 50.5,46.6 44.2,51.4 46.5,58.9 40.0,54.4 33.5,58.9 35.8,51.4 29.5,46.6 37.4,46.4" fill="#007a3d"/><polygon points="75.0,39.0 77.6,46.4 85.5,46.6 79.2,51.4 81.5,58.9 75.0,54.4 68.5,58.9 70.8,51.4 64.5,46.6 72.4,46.4" fill="#007a3d"/><polygon points="110.0,39.0 112.6,46.4 120.5,46.6 114.2,51.4 116.5,58.9 110.0,54.4 103.5,58.9 105.8,51.4 99.5,46.6 107.4,46.4" fill="#007a3d"/><path d="M52 52q3-6 6 0t6-2M87 52q3-6 6 0t6-2" fill="none" stroke="#007a3d" stroke-width="2.4"/>
+<rect x="3" y="3" width="144" height="94" rx="2" fill="none" stroke="#2a1f17" stroke-width="5"/>
+</svg>

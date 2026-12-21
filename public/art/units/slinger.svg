@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- slinger: 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.35 0.42Q0.95 0.95 0.42 1.05" fill="none" stroke="#2a1f17" stroke-width="0.05"/>
+<circle cx="0.42" cy="1.05" r="0.11" fill="#9a948a" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.35" cy="0.42" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.35" cy="-0.4" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- a10: A-10 Thunderbolt II: straight wings, twin engines on the rear fuselage, seven-barrel nose gun. 1 unit = 1 metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M-0.35 -2.6 L0.4 -2.6 L0.55 2.6 L-0.35 2.6 Z" fill="#9aa0a6" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-2.3 -1.1 L-1.8 -1.1 L-1.65 1.1 L-2.3 1.1 Z" fill="#9aa0a6" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-2.4 -0.28 L1.6 -0.35 Q2.4 0 1.6 0.35 L-2.4 0.28 Z" fill="#aeb4ba" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.6" y="-0.85" width="1.1" height="0.42" rx="0.2" fill="#7d838a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.6" y="0.43" width="1.1" height="0.42" rx="0.2" fill="#7d838a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M2.0 0.1 L2.6 0.1" fill="none" stroke="#2a1f17" stroke-width="0.24" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.0 0.1 L2.6 0.1" fill="none" stroke="#3c3f44" stroke-width="0.08" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="0.9" cy="0" r="0.27" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-0.2" y="-2.3" width="0.45" height="0.7" rx="0.05" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<rect x="-0.2" y="1.6" width="0.45" height="0.7" rx="0.05" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+</svg>

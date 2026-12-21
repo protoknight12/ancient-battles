@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+<!-- Saudi Arabia: the shahada (script simplified) above a sword. -->
+<rect x="3" y="3" width="144" height="94" fill="#006c35"/><path d="M38 40q5-18 9 0t10-8 8 6 10-10 8 12 12-8 8 6 12-4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M36 68H112M104 62v12" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<rect x="3" y="3" width="144" height="94" rx="2" fill="none" stroke="#2a1f17" stroke-width="5"/>
+</svg>

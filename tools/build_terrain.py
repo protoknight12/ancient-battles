@@ -1,0 +1,201 @@
+"""
+Builds the battle heightmaps in public/data from Copernicus GLO-30 DEM tiles.
+
+Usage:  python tools/build_terrain.py <folder with the .tif tiles>
+
+Tiles (free, no account): https://copernicus-dem-30m.s3.amazonaws.com/
+  Copernicus_DSM_COG_10_N38_00_E022_00_DEM.tif  (Thermopylae)
+  Copernicus_DSM_COG_10_N58_00_E027_00_DEM.tif  (Lake Peipus / Lake Teploe)
+  Copernicus_DSM_COG_10_N53_00_E022_00_DEM.tif  (Osowiec)
+  Copernicus_DSM_COG_10_N42_00_E022_00_DEM.tif and ..._N42_00_E023_00_DEM.tif  (Slivnitsa)
+  Copernicus_DSM_COG_10_N42_00_E025_00_DEM.tif  (Shipka Pass)
+The 1885 campaign map uses the coarser GLO-90 tiles (https://copernicus-dem-90m.s3.amazonaws.com/):
+  Copernicus_DSM_COG_30_N{41,42,43}_00_E{022,023,024,025}_00_DEM.tif
+Pass the names of the maps to build after the folder to build only some, e.g.
+  python tools/build_terrain.py tiles slivnitsa campaign1885
+Needs: numpy, scipy, tifffile, imagecodecs.
+
+Output per battle: <id>.bin (int16, decimetres, row-major, north at row 0)
+and <id>.json (size and resolution).
+"""
+import json, math, os, sys
+import numpy as np
+import tifffile
+from scipy import ndimage
+
+CELL = 4.0  # metres per heightmap sample
+
+def load_tile(folder, lat, lon):
+    name = f"Copernicus_DSM_COG_10_N{lat:02d}_00_E{lon:03d}_00_DEM.tif"
+    alt = f"N{lat:02d}_00_E{lon:03d}_00.tif"
+    path = os.path.join(folder, name if os.path.exists(os.path.join(folder, name)) else alt)
+    return tifffile.imread(path).astype(np.float32)
+
+def mosaic(folder, lats, lons, res=10):
+    """Stitches 1x1 degree tiles into one array. Returns (array, lat of its south edge, lon of its west edge, samples per degree).
+    res=10 is GLO-30, res=30 is GLO-90."""
+    rows = []
+    for lat in sorted(lats, reverse=True):  # north first
+        row = []
+        for lon in sorted(lons):
+            name = f"Copernicus_DSM_COG_{res}_N{lat:02d}_00_E{lon:03d}_00_DEM.tif"
+            row.append(tifffile.imread(os.path.join(folder, name)).astype(np.float32))
+        n = min(t.shape[0] for t in row)
+        rows.append(np.hstack([t[:n] if t.shape[1] == row[0].shape[1] else ndimage.zoom(t[:n], (1, row[0].shape[1] / t.shape[1]), order=1) for t in row]))
+    return np.vstack(rows), min(lats), min(lons)
+
+def resample(tile, tlat, tlon, lat0, lat1, lon0, lon1, cell=None, ntiles=(1, 1)):
+    """Bicubic resample of the box to CELL-metre samples. Row 0 = north edge.
+    For a mosaic, ntiles = (tiles down, tiles across)."""
+    cell = cell or CELL
+    rows_t, cols_t = tile.shape[0] / ntiles[0], tile.shape[1] / ntiles[1]  # samples per degree
+    mlat = (lat0 + lat1) / 2
+    width = (lon1 - lon0) * 111320 * math.cos(math.radians(mlat))
+    height = (lat1 - lat0) * 110574
+    cols, rows = int(round(width / cell)) + 1, int(round(height / cell)) + 1
+    lats = lat1 - (np.arange(rows) / (rows - 1)) * (lat1 - lat0)
+    lons = lon0 + (np.arange(cols) / (cols - 1)) * (lon1 - lon0)
+    # Pixel centres: row r covers lat (tlat+ntiles) - (r+0.5)/rows_t
+    rr = ((tlat + ntiles[0]) - lats) * rows_t - 0.5
+    cc = (lons - tlon) * cols_t - 0.5
+    R, C = np.meshgrid(rr, cc, indexing="ij")
+    out = ndimage.map_coordinates(tile, [R, C], order=3, mode="nearest")
+    return out.astype(np.float32), width, height
+
+def detail(shape, seed, amp):
+    """Fine fractal noise so 30 m data does not look perfectly smooth."""
+    rng = np.random.default_rng(seed)
+    acc = np.zeros(shape, np.float32)
+    for octave, sigma in enumerate([12, 6, 3]):
+        n = ndimage.gaussian_filter(rng.standard_normal(shape).astype(np.float32), sigma)
+        n /= np.abs(n).max() + 1e-6
+        acc += n * amp / (2 ** octave)
+    return acc
+
+def open_water(mask, min_cells):
+    """Keeps water bodies that touch the map edge or are large; drops inland pockets
+    (road cuts, quarries and hollows in the modern DEM that were dry land)."""
+    lab, n = ndimage.label(mask)
+    if n == 0:
+        return mask
+    sizes = ndimage.sum(mask, lab, range(1, n + 1))
+    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    keep = [i + 1 for i in range(n) if (i + 1) in edge or sizes[i] >= min_cells]
+    return np.isin(lab, keep)
+
+def save(out_dir, ident, h, width, height, sea_level, extra):
+    q = np.clip(np.round(h * 10), -32000, 32000).astype("<i2")
+    q.tofile(os.path.join(out_dir, f"{ident}.bin"))
+    meta = {"cols": h.shape[1], "rows": h.shape[0], "width": round(width, 1), "height": round(height, 1),
+            "seaLevel": sea_level, "source": "Copernicus GLO-30 DEM (c) DLR/Airbus, ESA", **extra}
+    with open(os.path.join(out_dir, f"{ident}.json"), "w") as f:
+        json.dump(meta, f, indent=1)
+    print(ident, h.shape, f"{width:.0f} x {height:.0f} m", "min", h.min(), "max", h.max())
+
+def thermopylae(folder, out_dir):
+    tile = load_tile(folder, 38, 22)
+    box = dict(lat0=38.789, lat1=38.804, lon0=22.520, lon1=22.560)
+    h, w, ht = resample(tile, 38, 22, **box)
+    # Ancient coast: the Spercheios has since buried the pass under ~20 m of silt
+    # and pushed the shore kilometres north. Ground below SHORE metres in the
+    # modern DEM was sea in 480 BC, deepening away from the cliffs.
+    SHORE = 17.0
+    sea = open_water(h < SHORE, 20000)
+    h = np.maximum(h, np.where(sea, -1e9, SHORE + 0.3))  # filled hollows sit just above the shore
+    dist = ndimage.distance_transform_edt(sea) * CELL
+    h = h - SHORE
+    h += detail(h.shape, 1, 1.2) * (~sea)
+    h[~sea] = np.maximum(h[~sea], 0.2)
+    h[sea] = -np.minimum(0.5 + dist[sea] * 0.06, 18.0)
+    h = ndimage.gaussian_filter(h, 0.8)
+    save(out_dir, "thermopylae", h, w, ht, 0.0, {"box": box, "ancientShoreAt": SHORE})
+
+def peipus(folder, out_dir):
+    tile = load_tile(folder, 58, 27)
+    box = dict(lat0=58.180, lat1=58.198, lon0=27.575, lon1=27.625)
+    h, w, ht = resample(tile, 58, 27, **box)
+    LAKE = 28.0  # the DEM flattens the lake surface to ~27 m
+    lake = h < LAKE
+    lake = open_water(lake, 20000)
+    h = np.maximum(h, np.where(lake, -1e9, LAKE + 0.2))
+    dist = ndimage.distance_transform_edt(lake) * CELL
+    h += detail(h.shape, 2, 0.6) * (~lake)
+    h[lake] = LAKE - 0.4 - np.minimum(dist[lake] * 0.02, 4.0)
+    h = ndimage.gaussian_filter(h, 0.8)
+    save(out_dir, "peipus", h, w, ht, LAKE, {"box": box})
+
+def slivnitsa(folder, out_dir):
+    """Battle of Slivnitsa, 17-19 November 1885: the Slivnitsa basin, the ridge west of
+    the town where the Bulgarian trenches ran, the Dragoman road and the Visker hills.
+    8 m cells (the field is about 11 x 12 km). No water: the streams are too small for the DEM."""
+    tile, tlat, tlon = mosaic(folder, [42], [22, 23])
+    box = dict(lat0=42.785, lat1=42.895, lon0=22.93, lon1=23.07)
+    h, w, ht = resample(tile, tlat, tlon, **box, cell=8.0, ntiles=(1, 2))
+    h += detail(h.shape, 3, 0.8)
+    h = ndimage.gaussian_filter(h, 0.6)
+    save(out_dir, "slivnitsa", h, w, ht, -100.0, {"box": box})
+
+def campaign1885(folder, out_dir):
+    """The 1885 theatre of war, from Pirot to the Ottoman border near Haskovo, on the GLO-90 DEM.
+    Drawn at 1:250 (one world metre = 250 real metres) so the whole campaign fits on one map;
+    the heights stay in real metres. mapScale in the json tells the game."""
+    tile, tlat, tlon = mosaic(folder, [41, 42, 43], [22, 23, 24, 25], res=30)
+    box = dict(lat0=41.85, lat1=43.30, lon0=22.35, lon1=25.75)
+    SCALE = 250.0
+    h, w, ht = resample(tile, tlat, tlon, **box, cell=500.0, ntiles=(3, 4))
+    h = ndimage.gaussian_filter(h, 0.5)
+    save(out_dir, "campaign1885", h, w / SCALE, ht / SCALE, -100.0, {"box": box, "mapScale": SCALE, "source": "Copernicus GLO-90 DEM (c) DLR/Airbus, ESA"})
+
+def desertsabre(folder, out_dir):
+    """Operation Desert Sabre, 24-28 February 1991: southern Iraq, Kuwait and the Saudi border, on the GLO-90 DEM
+    (tiles N28-N30 x E044-E048), drawn at 1:250. The sea (0 m in the DEM, touching the map edge) is sunk below sea level."""
+    tile, tlat, tlon = mosaic(folder, [28, 29, 30], [44, 45, 46, 47, 48], res=30)
+    box = dict(lat0=28.35, lat1=30.999, lon0=44.6, lon1=48.75)
+    SCALE = 250.0
+    h, w, ht = resample(tile, tlat, tlon, **box, cell=500.0, ntiles=(3, 5))
+    sea = open_water(h <= 0.3, 400)
+    h = ndimage.gaussian_filter(h, 0.5)
+    h = np.where(sea, -4.0, np.maximum(h, 0.5))
+    save(out_dir, "desertsabre", h, w / SCALE, ht / SCALE, 0.0, {"box": box, "mapScale": SCALE, "source": "Copernicus GLO-90 DEM (c) DLR/Airbus, ESA"})
+
+def osowiec(folder, out_dir):
+    """Osowiec fortress, 6 August 1915. The DEM barely shows the Biebrza, so it is carved in along an
+    approximate course, with a gap for the Rudsky bridge (scenarios/osowiec.ts uses the same coordinates)."""
+    tile = load_tile(folder, 53, 22)
+    box = dict(lat0=53.455, lat1=53.505, lon0=22.56, lon1=22.68)
+    h, w, ht = resample(tile, 53, 22, **box, cell=8.0)
+    h += detail(h.shape, 4, 0.5)
+    h = ndimage.gaussian_filter(h, 0.8)
+    h = np.maximum(h - np.percentile(h, 3), 0.3)  # heights above the marsh
+    river = [(7950, 300), (6600, 1500), (5600, 2500), (5000, 3100), (4500, 3800), (4000, 4600), (3600, 5500)]
+    bridge = (5000, 3100)
+    yy, xx = np.mgrid[0:h.shape[0], 0:h.shape[1]].astype(np.float32)
+    xx *= w / (h.shape[1] - 1)
+    yy *= ht / (h.shape[0] - 1)
+    dist = np.full(h.shape, 1e9, np.float32)
+    for (x1, y1), (x2, y2) in zip(river, river[1:]):
+        t = np.clip(((xx - x1) * (x2 - x1) + (yy - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2), 0, 1)
+        dist = np.minimum(dist, np.hypot(xx - x1 - t * (x2 - x1), yy - y1 - t * (y2 - y1)))
+    wet = (dist < 35) & (np.hypot(xx - bridge[0], yy - bridge[1]) > 90)
+    h[wet] = -2.0
+    save(out_dir, "osowiec", h, w, ht, 0.0, {"box": box})
+
+def shipka(folder, out_dir):
+    """Shipka Pass, Stara Planina (Balkan Mountains), August 1877: the saddle, Mount St Nicholas
+    (today Stoletov Peak) and the ridges either side, the road from Gabrovo (north) to Kazanlak (south).
+    8 m cells, about 9.6 x 12 km. No water: the streams are too small for the DEM."""
+    tile = load_tile(folder, 42, 25)
+    box = dict(lat0=42.690, lat1=42.800, lon0=25.265, lon1=25.385)
+    h, w, ht = resample(tile, 42, 25, **box, cell=8.0)
+    h += detail(h.shape, 4, 1.0)
+    h = ndimage.gaussian_filter(h, 0.6)
+    save(out_dir, "shipka", h, w, ht, -100.0, {"box": box})
+
+MAPS = {"shipka": shipka, "osowiec": osowiec, "desertsabre": desertsabre, "thermopylae": thermopylae, "peipus": peipus, "slivnitsa": slivnitsa, "campaign1885": campaign1885}
+
+if __name__ == "__main__":
+    folder = sys.argv[1] if len(sys.argv) > 1 else "."
+    out = os.path.join(os.path.dirname(__file__), "..", "public", "data")
+    os.makedirs(out, exist_ok=True)
+    for name in (sys.argv[2:] or list(MAPS)):
+        MAPS[name](folder, out)

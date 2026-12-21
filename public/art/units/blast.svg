@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- blast: the fireball of an air strike (cannon hit or bomb). -->
+<path d="M0 -2.8 L0.7 -1.4 L2.3 -1.9 L1.6 -0.4 L2.9 0.5 L1.3 0.9 L1.7 2.5 L0.2 1.6 L-1.1 2.8 L-1.2 1.1 L-2.8 0.9 L-1.6 -0.3 L-2.4 -1.8 L-0.8 -1.4 Z" fill="#e8622a" stroke="#2a1f17" stroke-width="0.25" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0" cy="0" r="1.15" fill="#ffc13b"/>
+<circle cx="0" cy="0" r="0.55" fill="#fff3c4"/>
+</svg>

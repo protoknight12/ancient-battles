@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Arcadians (Tegea, Mantinea, Orchomenos and others): the ΑΡ monogram of the Arcadian coinage (ARKADIKON), c. 490-420 BC. -->
+  <rect x="3" y="3" width="144" height="94" rx="3" fill="#2f6a8f" stroke="#2a1f17" stroke-width="5"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 78 L56 22 L74 78 M44 60 L68 60" stroke="#2a1f17" stroke-width="15"/>
+    <path d="M88 78 L88 22 L100 22 Q118 22 118 37 Q118 52 100 52 L88 52" stroke="#2a1f17" stroke-width="15"/>
+    <path d="M38 78 L56 22 L74 78 M44 60 L68 60" stroke="#f4ead2" stroke-width="9"/>
+    <path d="M88 78 L88 22 L100 22 Q118 22 118 37 Q118 52 100 52 L88 52" stroke="#f4ead2" stroke-width="9"/>
+  </g>
+</svg>

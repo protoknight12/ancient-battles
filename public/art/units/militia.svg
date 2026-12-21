@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- militia: 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.1 0.42L1.05 0.42" fill="none" stroke="#2a1f17" stroke-width="0.31" stroke-linecap="round"/>
+<path d="M0.1 0.42L1.05 0.42" fill="none" stroke="#a8713f" stroke-width="0.09" stroke-linecap="round"/>
+<path d="M0.82 0.42L0.98 0.12Q1.2 0.42 0.98 0.72Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.3" cy="0.42" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.32" cy="-0.38" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.4 -0.8L0.62 -0.8Q0.69 -0.16 0.51 0.16Q0.33 -0.16 0.4 -0.8Z" fill="#ffffff" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- German 15 cm heavy field howitzer with a gunner. 1 unit = 1 metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M-0.2 -0.24 L-1.75 -0.09 L-1.75 0.09 L-0.2 0.24 Z" fill="#ffffff" stroke-width="0.18" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M0 -0.95L0 0.95" fill="none" stroke="#2a1f17" stroke-width="0.26" stroke-linecap="round"/><path d="M0 -0.95L0 0.95" fill="none" stroke="#5d4630" stroke-width="0.1" stroke-linecap="round"/>
+<ellipse cx="0" cy="-0.95" rx="0.55" ry="0.12" fill="#7a5530" stroke-width="0.16" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke"/><ellipse cx="0" cy="0.95" rx="0.55" ry="0.12" fill="#7a5530" stroke-width="0.16" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.4 -0.3 L1.15 -0.24 L1.15 0.24 L-0.4 0.3 Z" fill="#5d6066" stroke-width="0.14" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" />
+<path d="M0.1 -0.6 L0.32 -0.55 L0.32 0.55 L0.1 0.6 Z" fill="#6b6f75" stroke-width="0.14" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" />
+<circle cx="-2.2" cy="-0.15" r="0.46" fill="#f6f2e6" stroke-width="0.22" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-2.2" cy="-0.15" r="0.29" fill="#7d8270" stroke-width="0.12" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" />
+<circle cx="-2.2" cy="-0.15" r="0.1" fill="#ffffff" stroke-width="0.12" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="-1.75" cy="-0.1" r="0.2" fill="#f6f2e6" stroke-width="0.16" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-1.8" cy="0.2" r="0.2" fill="#f6f2e6" stroke-width="0.16" stroke="#2a1f17" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

@@ -1,0 +1,15 @@
+{
+ "cols": 804,
+ "rows": 587,
+ "width": 1605.6,
+ "height": 1171.6,
+ "seaLevel": 0.0,
+ "source": "Copernicus GLO-90 DEM (c) DLR/Airbus, ESA",
+ "box": {
+  "lat0": 28.35,
+  "lat1": 30.999,
+  "lon0": 44.6,
+  "lon1": 48.75
+ },
+ "mapScale": 250.0
+}

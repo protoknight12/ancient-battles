@@ -1,0 +1,233 @@
+# Project notes
+
+The working memory for this project. Read this first instead of re-reading the code. **Update it with every change:** add a changelog entry, and fix any section that the change makes out of date.
+
+## What it is
+
+A top-down 2D battle simulator for historical battles (ancient, medieval, and since 2026-12-20 the Serbo-Bulgarian War of 1885), running in the browser on WebGPU (TypeScript + Vite). Battles are watched, TABS-style: the player sets up or picks a battle and presses Play, with no direct unit control. The goal is premade historical battles built from real elevation data and historical troop numbers, plus an in-browser battle creator.
+
+Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm install` then `npm run dev`, in Chrome or Edge.
+
+## Rules
+
+- **History first.** Premade battles follow the sources: troop numbers, positions and the order of events. Where the sources disagree or exaggerate, use modern estimates and say so in the battle's `notes`. Legends get their own variant, for example "Battle on the Ice: the legend".
+- **Real terrain.** Heightmaps come from the Copernicus GLO-30 DEM via `tools/build_terrain.py`. Changes for the period, such as the ancient coastline, are made in that script and documented there.
+- **Everything visual or audible must be replaceable** by dropping in files. Code must never overwrite assets in `public/art/` or `public/audio/`, because Boyan replaces them.
+- **Keep the simulation separate from rendering.** `src/sim/` has no browser or GPU code, so battles can be tested headlessly in Node.
+- **Test every battle after a change to the AI or the scenarios.** Run it headlessly to the end and check the outcome is still historical (see Testing).
+- **No temp files or old backups in the project folder** (Boyan, 2026-12-20). Put scratch work and downloads outside it; there is no `.archive/`.
+- **Every soldier has exactly two hands.**
+
+## Art style
+
+- Based on Boyan's reference image (surviv.io-like): flat colours and thick dark outlines (`#2a1f17`).
+- Each soldier is a big white body circle (`#f6f2e6`) with two small hand circles holding the weapon. Weapons, shields, mounts and equipment use the same style.
+- Faction colour goes on shields and horse cloths: SVG parts with `class="tint"`. Seen from far away, units fade to their faction colour.
+- Terrain is coloured by height with hillshading and contour lines on land. Water is blue. Frozen lakes are pale ice with soft mottling, and broken ice shows as ragged dark holes with a white rim.
+- Flags hang from a pole behind each regiment and ripple. Greek cities had no flags, so their banners carry the city's shield or coin emblem.
+
+## Architecture
+
+| Path | What it does |
+| --- | --- |
+| `src/sim/types.ts` | Data types: unit types, regiments, orders, factions, scenarios, terrain. |
+| `src/sim/unitTypes.ts` | Unit catalogue: stats, weapons, shields, mounts, weight (for ice). |
+| `src/sim/terrain.ts` | Heights, slopes (`maxSlope`), water, fords, breakable ice, walls, trenches (`inTrench`), A* path finding on a grid of 8 m or coarser on big maps (`navCell`). |
+| `src/sim/view.ts`, `protocol.ts`, `simWorker.ts`, `remote.ts` | The simulation runs in a Web Worker. `WorldView` is what the renderer, audio and UI read; `WorkerSim` (worker, default) and `LocalSim` (main thread, `?noworker`) both implement `Sim`. See "Performance". |
+| `src/scenarios/scale.ts` | `withMenPerCircle` re-draws a battle at fewer men per circle, and `DETAIL` lists the validated levels and default per battle. |
+| `src/sim/world.ts` | The battle, at a fixed 30 steps per second. Regiment AI (orders, formations, reserves relieving spent regiments, morale, rout and rally, scripted orders), soldier AI (melee, missiles, shields, rear attacks), ice breaking, victory. Events (`Ev`) go to the audio. |
+| `src/gpu/renderer.ts`, `shaders.ts` | WebGPU terrain and instanced sprites. `?offscreen` is a dev-only mode for headless screenshots. |
+| `src/gpu/atlas.ts` | Builds the sprite atlas at startup from the SVGs in `public/art/` (and PNG flags). |
+| `src/audio/audio.ts` | Sounds: recordings from `public/audio/sounds.json`, otherwise synthesised placeholders. |
+| `src/audio/music.ts` | Battle music: a YouTube link (saved per battle) or a local mp3. |
+| `src/scenarios/` | The battles as data: factions, regiments with timed `orders`, captions (`events`), `timeLimit`, camera. |
+| `src/map/provinces.ts` | Named provinces and regions (HOI4 style): which province a point is in, and the curved region labels fitted to each region's shape. |
+| `src/map/labels.ts` | Draws the region names on the `#labels` 2D canvas over the WebGPU view. |
+| `src/ui/oob.ts` | Order of battle panel, commander markers on the map, commander hover cards, commanders in the briefing. |
+| `src/main.ts` | UI: battle menu, Play, speed, briefing, HUD, camera controls, settings saved in localStorage under `abd:`. |
+| `tools/build_terrain.py` | Rebuilds `public/data/*.bin/json` from the DEM tiles: `python tools/build_terrain.py slivnitsa campaign1885` builds only the named maps. |
+
+Formations (`formation` on a regiment, see `FORM` in `world.ts` for spacing, speed, shield bonus and leash):
+- line (default), phalanx (tight, deep, +shield, slower), shieldwall (tightest, best frontal defence, slowest), crescent (wings forward), wedge, loose (skirmishers).
+- column: automatic on marches over 250 m with no enemy within 200 m; the regiment deploys back to its battle formation when the enemy is near. This is skipped for wedge, loose and followers.
+- orb: automatic for disciplined infantry (discipline 0.8 or more) attacked from 3 or more sides; it breaks up 20 s after the danger has passed.
+
+Useful AI concepts:
+- **Keeping formation:** each soldier only steps a "leash" distance out of his place to fight (1 m in a phalanx, 4 m for levies). Every 3 s each file closes up from behind, so men step forward into gaps, not sideways. After heavy losses the block is re-laid smaller.
+- **Pressing:** advancing infantry in contact keeps pushing its anchor forward slowly.
+- **Flank attacks:** cavalry, and infantry with `flank: true`, swing round to the enemy's side or rear when he is busy fighting someone else in front, then charge.
+- **Orders:** hold, defend (keep the line, fight only what reaches you), advance, charge, skirmish, withdraw (optionally leave the field), surrender, shoot.
+- **Line limits:** long lines holding their start position wheel at most about 20°, so their ends don't swing open.
+- **Never break:** units with `discipline >= 1` (Spartans) never rout.
+- **Fighting retreat:** units withdrawing while in contact back away, facing the enemy.
+- **Rout:** a broken regiment plans one escape route (`planFlight`): its scripted exit (a withdraw-with-leave waypoint) if it has one, otherwise towards its own side's rear, bent away from nearby enemies, along an A* path. Each man runs it in his own lane and at his own pace, facing the way he runs, veering away from pursuers within 7 m. Fleeing men pass through their own formed ranks but jostle each other.
+- **Return to plan:** routed regiments that rally go back to their latest scripted order. A scripted charge or advance also rallies a routed regiment (officers driving the men back).
+- **Aftermath:** once a battle is decided, routers keep fleeing for 120 s.
+- **Thin ice:** `terrain.thinIce` patches give way only under armoured riders (weight of 700 or more).
+
+## Performance
+
+Method: profile first (`node --cpu-prof`, a headless run with per-step timing), change one thing, re-run all battles. Sources: the mjgdev devlog "How I Optimized Huge Battles" (web workers, zones, halo exchange) and Simon Schaep's Research_Optimizing_Battle_Simulators (grid partitioning, finding targets per cell, agent pooling).
+
+- **Spatial hash** (`world.ts`): buckets are sized by soldier count, not by map area, and each soldier keeps his real cell (`cellKey`), so a bucket shared by far-apart cells costs nothing. The old grid was folded onto 1024 x 1024 buckets and cleared every step, which was 56% of a Slivnitsa step. Cells are 2 m.
+- **Coarse enemy cells** (Schaep's "target finding in cells"): 16 m cells record which sides stand in them. `chooseEnemy` returns at once when no enemy is in range, which is most soldiers most of the time.
+- **Collision pass**: neighbours are read from copies in bucket order (`gX`, `gY`, ...), so memory access is contiguous. Neighbour positions are those at the start of the pass, so the result no longer depends on processing order. Soldiers who barely moved skip the walkability test (not on ice). `slotPos` caches sin and cos per regiment.
+- **Worker thread**: `simWorker.ts` runs `World.step()`; each frame the main thread asks for the steps it is owed and draws the last snapshot (`RemoteWorld`, buffers recycled). A slow step can no longer freeze drawing or the camera, and the battle just runs slower than 1x if the machine can't keep up. Not done: splitting one battle across several workers (zones with halo exchange). It would be next if a single worker is too slow; soldiers fight in one continuous front, so it needs border exchange.
+- **Measured** (this cloud box, one core, ms per step): Slivnitsa 10 men per circle 5.1 -> 2.1, Slivnitsa 5 per circle (12,400 circles) 4.1, 1 per circle (61,648) 20 -> about 13 before further tuning (45 in a browser sharing the CPU with a software GPU). Thermopylae days 1-2 at 5 per circle 4.3 -> 2.6.
+- **Men per circle** (top bar): `DETAIL` in `scale.ts` lists, per battle, the levels that were run to the end with the historical winner and the expected casualties (`ok`), levels that end with the right winner but wrong losses (`rough`, marked in the menu), and the default. A level not listed isn't offered. The choice is saved per battle (`abd:per:<id>`). The simulation worker applies the same `withMenPerCircle`.
+- **Why fine detail changes the casualties**: with 1 to 2 men per circle every bullet finds a man, and blocks are deeper than the trench cover. At Slivnitsa with 2 men per circle the Bulgarians lose about 8,000 and the Serbs 3,600 (authored 680 and 3,080); halving the damage doesn't fix the ratio. The campaign map is 1:250, so one man per circle means nothing there and it stays at 25: at 10 and 5 men per circle the Serbs are wiped out. If you retune, test it with `PER=<n> npx tsx simtest.mts <id>` (see Testing).
+
+## Provinces and regions
+
+- Each scenario can have `provinces: { regions, provinces, wiggle? }` (see `ProvinceMapDef` in `types.ts`). A province is a **named seed point**; every spot belongs to the nearest seed of the same kind (land or water, from the heightmap), so coasts are always borders. Borders are bent by noise (`wiggle`, default 40 m). Up to 64 provinces per map.
+- Regions with `water: true` hold the water provinces and get italic blue names.
+- The terrain shader draws the borders (faint between provinces, darker between regions) and brightens the hovered province. `provinces.ts` mirrors the same maths in JS (integer `pcg` hash noise so GPU and JS agree) for hover and labels. **Change both together.**
+- Hover card: province name, region, and the men of each faction standing in it. Region names are spaced capitals curved along the region, shown only while their on-screen letters are about 9–110 px tall, so they appear as you zoom out. The Provinces checkbox hides all of it (saved as `abd:provinces`).
+- Boyan's decisions (2026-12-20): names only, no gameplay effect (they're for knowing where armies are); two levels (provinces, regions); borders always on but faint, with a toggle; Claude draws them for premade battles, drawing them in the creator comes later.
+- Thermopylae regions: Malis, The Hot Gates, Eastern Locris, Mount Kallidromos, Malian Gulf. Battle on the Ice: Lake Teploe, Sigovets, Kobylye Gorodishche. Positions are approximate.
+
+## Divisions and commanders
+Each battle can list its order of battle: armies (one per side), divisions, regiments and named commanders. All fields are optional and live in `src/sim/types.ts`.
+
+- `Scenario.armies?: { side, name, commander? }[]`: overall command of each side, e.g. `{ side: 1, name: 'Army of Xerxes', commander: 'Xerxes I' }`.
+- `Scenario.divisions?: DivisionDef[]`, with `DivisionDef { id, name, faction, commander?, commanderTitle?, note? }`. `faction` is a faction id, and the division is listed under that faction's side.
+- `RegimentDef.division?: string`: the division id a regiment belongs to. Regiments without one are listed under their faction.
+- `RegimentDef.commander?: string`: a named commander marching with that regiment. He is drawn on the map with a name label and has 3x hp. He is only ever wounded unless `commanderFalls: true` is set (only for commanders who died in that battle in history, e.g. Leonidas). Then his death is announced.
+- `Scenario.commanders?: CommanderDef[]`, with `CommanderDef { name, title?, life?, bio?, fate? }`. Armies, divisions and regiments name commanders by plain string, and the string is looked up here by exact `name` for the hover card. An unlisted name still shows, using `commanderTitle` when given.
+- Keep facts sourced. Mark uncertain or legendary names in the bio (e.g. "name not recorded; traditionally...").
+
+UI (`src/ui/oob.ts`): an Order of battle panel (sides > divisions > regiments with live strength and the commander), commander markers on the map with names and a hover bio card, and the commanders in the briefing.
+
+Gunpowder era (1885), added for the Serbo-Bulgarian War:
+- **Scenario factors:** `speedFactor` (time compression: marches run this many times faster), `rangeFactor` and `damageFactor` (scale every missile's range and damage), `spriteScale` (draw soldiers and gun smoke bigger or smaller; the campaign uses 0.15, about true size at 1:250). On maps with `mapScale` > 1, rout distances shrink (`routScale`) and the routed stop a few kilometres back instead of leaving the field; soldier-AI distances for shooting scale with `rangeFactor` (`rangeK`). `terrain.mapScale` says how many real metres one world metre is (the campaign map is 1:250), so slopes and shading stay right.
+- **Weapons:** `rifle`, `cannon`, `sabre`. Missile kinds `PK.Bullet` (flat, fast) and `PK.Shell` (arcs, `ranged.blast` metres of splash on enemies only). Rifles and guns fire under `defend` too. Riflemen on `advance` halt at 0.55 of their range and keep firing; only `charge` sends them in with the bayonet.
+- **Smoke:** every shot leaves a puff (ring buffer of `MAX_PUFFS`, `PUFF_LIFE` s).
+- **Trenches:** `terrain.trenches` polylines. Men in them take 0.3 of missile damage (0.4 from cannon) unless their regiment is advancing or charging.
+- **Fast moves:** `OrderChange.speed` (m/s before `speedFactor`) for railway moves and forced marches.
+
+## Swapping assets
+
+- **Units:** `public/art/units/<unit-id>.svg`. The viewBox is `-3 -3 6 6` (1 unit = 1 metre), facing right, with `class="tint"` for faction colour.
+- **Missiles and smoke:** `public/art/units/bullet.svg`, `shell.svg`, `smoke.svg` (plus the older arrow, javelin and stone).
+- **Flags:** `public/art/flags/<name>.svg`, any proportions. For a picture, use `<name>.png` and set the faction's `flag: '<name>.png'`. `flagTint: true` replaces the colour `#7d1f5a` with the faction colour.
+- **Sounds:** files in `public/audio/`, listed in `sounds.json` by sound name, with optional `volume`. Names are listed in `public/audio/README.md`.
+- **Music:** a YouTube link in the top bar, or `public/music/<file>.mp3` as named by the scenario's `music`.
+
+## Battles
+
+| Id | Battle | One circle = | Expected outcome in tests |
+| --- | --- | --- | --- |
+| `thermopylae-1` | Thermopylae, days 1–2 | 2 men (5 as authored) | The Greeks hold until the time limit. The Medes and Cissians leave the field, and the Immortals lose about 70% and withdraw. |
+| `thermopylae-3` | Thermopylae, last stand | 2 men (4 authored) | The Persians win by about 480 s. Leonidas falls, the Thebans surrender, and the Spartans die under the arrows. |
+| `ice` | Battle on the Ice, 1242 | 1 man (2 authored) | The Rus win by about 440 s after the flank charges at 200 and 212 s. No one drowns. |
+| `ice-legend` | Battle on the Ice, legend | 1 man (2 authored) | As above, plus about 140 crusaders drowned. Almost no Rus drown. |
+| `desert-sabre` | Desert Sabre, 24-28 Feb 1991 | 100 men | Coalition wins at the ceasefire (400 s). Very few coalition losses; most Iraqi infantry surrenders. |
+| `osowiec` | Osowiec, Attack of the Dead Men, 6 Aug 1915 | 2 men (5 authored; 1 available) | Russia wins at 480 s (11:00). The 13th Company survives in part and retakes the line; the Germans flee from about 278 s. About 1,400-1,650 Russian and 140-190 German dead. Kotlinsky may or may not fall. |
+| `shipka` | Defence of the Shipka Pass, 21–26 Aug 1877 (1 day = 115 s) | 10 men (guns 20) | The defenders hold to the time limit (about 700 s). About 4,200 Russian and Bulgarian men lost, and about 9,000 Ottoman. No commander dies. |
+| `slivnitsa` | Slivnitsa, 17–19 Nov 1885 | 5 men (10 authored; 2 and 1 available, losses unbalanced; guns 20) | Bulgaria wins at the time limit (680 s, night of 19 Nov). About 900 Bulgarian and 3,600 Serbian men lost. No commander dies. |
+| `campaign1885` | The whole war, 14–28 Nov 1885 (1 day = 40 s) | 25 men | Bulgaria wins at the ceasefire (560 s). Plovdiv and Haskovo battalions reach Slivnitsa about 150–160 s; the Serbs are thrown back to Pirot and break there. About 900 Bulgarian and 2,200 Serbian men lost. No commander dies. |
+
+## Testing
+
+- **Headless battle run:** `npx tsx simtest.mts <battle-id>` (`PER=<n>` runs it at n men per circle; `CAL=<x>` multiplies the damage factor) in a scratch folder, with `fetch` patched to read `public/`. It prints regiment strengths every 30 s and the winner.
+- **Screenshots:** Chrome with SwiftShader WebGPU and Playwright, opening `http://localhost:5173/?offscreen` and calling `window.__snap()`.
+- **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
+
+## Changelog
+
+### 2026-12-20: Planes fly like planes
+- Boyan: the A-10s and jets looked like VTOL, and strikes should be visible. `UnitType.jet` ('gun' or 'bombs'): `World.flyJet` keeps the flight moving, turning with a wide radius (30 m A-10, 45 m strike jet) onto the enemy nearest its waypoint, running over him, extending and coming round again. Apaches still hover.
+- Strikes (`World.strike`, projectile kinds `PK.Gun` / `PK.Bomb`): a line of 9 cannon hits or a stick of 5 bombs per aircraft, with tracers, fireballs (`public/art/units/blast.svg`, a negative puff size) that turn to dust. Wings narrow while banking. Damage is 0.12 of the unit's, or strikes wipe out whole garrisons before they surrender.
+- Each Desert Sabre air regiment is now a third as many circles, spread wider. Result: coalition wins; Iraq about 31,600 killed or knocked out, 115,000 surrendered, 45,000 left the field. All other battles keep their winners.
+
+### 2026-12-20: Shipka Pass (1877)
+- **New battle `shipka`:** the second battle of Shipka (21–26 Aug 1877, Russo-Turkish War) on real GLO-30 terrain (8 m cells, 9.8 × 12.2 km: the saddle, Mount St Nicholas 1,326 m, the Shipka road to Gabrovo in the north and the Ottoman camp at Shipka village in the south). Six days run in about 11.5 minutes, marches sped up ten times.
+- **History:** about 5,500 Russians and Bulgarian volunteers (36th Orel Regiment, five druzhinas, Cossacks, 29 guns in the Steel, Big, Little, Central and Round batteries) against Suleiman Pasha's 12,000, growing to about 26,000. Reinforcements come on the timeline: Bryansk Regiment on 21 Aug, the 4th Rifle Brigade on 23 Aug (it retakes the Central Battery), Dragomirov's 14th Division overnight on 23/24 Aug. Ottoman waves on 21 and 23 Aug and the flank columns round Bald Mountain and towards Wooded Hill; Russian counterattacks on 24-25 Aug, the Wooded Hill lost again, last Ottoman assault on 26 Aug. Casualties follow the sources (about 3,500-4,000 defenders and 6,500 to almost 10,000 Ottomans). Sources: Wikipedia (Battle of Shipka Pass, Nikolai Stoletov, Samara flag), the Great Russian Encyclopedia (Оборона Шипки 1877) and Warfare History Network (The Siege of Shipka Pass).
+- **New units and art:** `imperial-infantry` (Krnka), `opalchenets` (1877 volunteer), `ottoman-infantry` (Peabody-Martini), `imperial-gun`, `ottoman-gun` (Krupp), `cossack`, `circassian`: SVGs in `public/art/units/`. Flags: `russia-1877.svg` (the black-yellow-white imperial colours of 1858-83), `samara.svg` (red-white-blue with a gold cross; replace with a picture of the real flag if you have one) and `ottoman.svg`. Three factions: `russia` and `opalchentsi` on side 0, `ottoman` on side 1.
+- **Commanders:** Radetzky, Stoletov, Derozhinsky, Dragomirov, Süleyman Pasha and Hulusi Pasha (the Ottoman column commanders and the 4th Rifle Brigade's commander are not named in the sources used). Nobody can die; Dragomirov's wound and Derozhinsky's mortal wound are in their fate texts and the captions.
+- **Positions of the batteries and battalions are approximate** (the sources name the hills, not exact coordinates). The Samara flag colours come from Wikipedia and FOTW and are worth checking against a photograph.
+- `tools/build_terrain.py` has a `shipka` map (needs tile N42 E025): `python tools/build_terrain.py <tiles> shipka`.
+- Added as new files (`shipka.ts`, the art, `public/data/shipka.*`) plus one line in `scenarios/index.ts` and seven unit types at the end of `unitTypes.ts`. No engine changes.
+- Re-tested the older battles headless: thermopylae-1 Greeks hold, thermopylae-3 Persians win (528 s), ice and ice-legend Rus win (457 s, 484 s), slivnitsa Bulgaria. All as before.
+
+### 2026-12-20: The Attack of the Dead Men (Osowiec, 1915)
+- **New battle** `osowiec` (`src/scenarios/osowiec.ts`): 7 hours compressed into 8 minutes, 6x marches.
+- **Terrain:** real, GLO-30 N53 E022 (`python tools/build_terrain.py <tiles> osowiec`). The DEM barely shows the Biebrza, so the script carves it along an approximate course.
+- **Engine:** `Scenario.gas` (`src/sim/gas.ts`: cloud position is a function of time, shared by sim and renderer; men without `UnitType.gasMask` lose hp, unevenly), `terrain.wire` (slows to 0.4), `OrderChange.panic` (scripted rout), `UnitType.crewServed` (machine guns are never split by men-per-circle).
+- **Units and art:** Russian infantry, militia, gassed infantry (rag, blood), German Landwehr, Maxim and MG 08, fortress gun, German howitzer, gas and wire sprites. Flags russia and german-empire.
+- **History, uncertain:** German numbers (about 7,000 usual; some Russian studies say only patrols engaged, about 200 casualties); which companies led (13th, or 8th and 13th, plus 14th and reserves); blood-coughing imagery and the trampling on their own wire are later or popular accounts; company positions, forts and river course are approximate. Sources: en and ru Wikipedia (Attack of the Dead Men), en Wikipedia (Osowiec Fortress).
+- **Tuning is game balance:** gassed men have armour 0.75 so the counterattack survives contact.
+
+### 2026-12-20: Operation Desert Sabre (1991)
+- **New battle** `desert-sabre` (`src/scenarios/desertsabre.ts`): the 100-hour ground war, 1:250, 1 hour = 4 s, 1 circle = 100 men with their vehicles (air circles are flights). Coalition and Iraqi order of battle, provinces, captions, ceasefire at 400 s.
+- **Terrain:** real Copernicus GLO-90 (N28-N30 x E044-E048), built by `desertsabre()` in `tools/build_terrain.py`. The downloaded tiles were removed afterwards; fetch them again to rebuild.
+- **Units and art:** M1A1, Challenger, AMX-30, M60, T-72, T-55, Bradley, Warrior, BMP, M109, MLRS, Iraqi artillery, A-10, strike jet, Apache, US / Arab / Iraqi infantry. Flags: usa, uk, france, egypt, saudi, iraq.
+- **Engine:** `UnitType.flies` (aircraft ignore terrain and collisions; nothing can hit or target them; drawn on top with a shadow) and `standoff` (halts at firing range on advance). Tank guns are weapon `cannon`.
+- **Headless result:** coalition wins at 400 s with under 100 coalition dead (historically a few hundred); Iraq about 38,500 killed or knocked out, 115,000 surrendered, 45,000 left the field (game estimates). Other battles keep their winners.
+
+### 2026-12-20: Engine optimization
+- **Why:** Boyan wants soldier counts close to real, and 60,000+ circles ran too slowly. Guides: the mjgdev video, Simon Schaep's research repo, plus profiling. Details under "Performance".
+- **Faster:** the spatial hash was most of every step on big maps (now sized by soldiers), enemy search skips empty areas, collision reads contiguous copies. Slivnitsa at authored detail 5.1 -> 2.1 ms per step.
+- **Worker thread:** the simulation runs in a Web Worker; drawing, camera and UI no longer wait for it. `?noworker` runs it on the main thread. Verified in Chrome: same positions both ways.
+- **More soldiers:** new "Men per circle" menu. Defaults now: Slivnitsa 5 (12,400 circles, was 10), Thermopylae 2 (13,600 circles, was 5), Battle on the Ice 1 (5,300 circles, was 2). Slivnitsa can go to 1 (61,648 circles) but the losses are unbalanced; the campaign stays at 25.
+- **Re-tested all six battles to the end** at authored detail and at the new defaults: thermopylae-1 Greeks hold (600 s); thermopylae-3 Persians win (461 s authored, 347 at 2 per circle); ice Rus win (353 s, 411 at 1 per circle); ice-legend Rus win (341 s); slivnitsa Bulgaria wins at the time limit (680 s; losses 680 Bulgarian and 3,080 Serbian at 10 per circle, 2,970 and 4,140 at 5); campaign1885 Bulgaria wins at the ceasefire (560 s). Collisions no longer depend on processing order, so numbers differ slightly from before (the old Slivnitsa figures were 900 and 3,600).
+
+### 2026-12-20: Closer to real soldier counts in 1885
+- Boyan asked for real soldier counts like Thermopylae (5 men per circle). Slivnitsa is now 10 men per circle (about 6,300 circles, 40 before) and the campaign 25 (about 2,900 circles, 250 before), each step about 5 ms like Thermopylae. At 10 men, the campaign took 15 ms per step, too slow.
+- The campaign draws soldiers and smoke at about true size (`spriteScale` 0.15), so armies are blocks of small dots.
+- **Fixes found on the way:** rifles never fired on the campaign map (the soldier AI's 50 m minimum range and 6 m, 4 m and 30 m distances now scale with `rangeFactor`). Broken regiments on the campaign ran up to 375 km and vanished (rout distances now scale with `mapScale`, and the routed stop and rally instead of leaving the field). Trenches added at Slivnitsa, at Popov's position and on the Visker heights on the campaign map.
+- Damage: campaign `damageFactor` 0.04, Slivnitsa 1.6, tuned to the historical ratio of losses.
+- Re-tested all six battles; the four older ones are unchanged.
+
+### 2026-12-20: Smaller soldiers on the 1885 campaign map
+- Boyan saw giant soldiers on the campaign map. Its `spriteScale` went from 4 to 1, so each circle (250 men) is now about 1.5 km across at the map's 1:250 scale, and a division's block roughly matches a real division's front. Boyan chose to keep the soldier circles rather than HOI4-style counters. Render-only change, so battle outcomes are unchanged.
+
+### 2026-12-20: Believable rout
+- **Why it looked chaotic:** routed men never turned round (they ran backwards, still facing the enemy), and each man fled from whichever enemy was nearest to him, so the crowd scattered in all directions and flickered as that enemy changed.
+- **Now:** a broken regiment runs together along one escape route to its own rear (or its scripted exit), as a loose crowd spread across the route, each man facing where he runs and at his own pace. They pass through their own formed troops instead of shoving them. See "Rout" under the AI concepts.
+- **Commanders:** a regiment's named commander can only die if `commanderFalls` is set (Leonidas, Demophilus, Abrocomes). Testing showed Alexander Nevsky could fall at Lake Peipus.
+- Re-tested all six battles: same winners (thermopylae-1 Greeks hold; thermopylae-3 Persians; ice and ice-legend Rus; slivnitsa and campaign1885 Bulgaria). In the legend more fleeing crusaders run across the broken ice and drown (about 300 instead of 170).
+
+### 2026-12-20: Serbo-Bulgarian War (1885)
+- **Two new battles:** `slivnitsa` (the decisive three-day battle on a real 11×12 km map, 8 m cells) and `campaign1885` (the whole war on a 1:250 map from Pirot to Plovdiv and Stara Zagora, GLO-90). The campaign shows the troop movements that decided the war: the Rumelian battalions rushed west by rail and forced march to reach Slivnitsa in time, then the counter-offensive to Pirot and the ceasefire.
+- **Divisions and commanders** for both armies (Prince Alexander I, Racho Petrov, Guchev, Benderev, Popov, Tantilov, Panitsa, Nikolaev, Uzunov; King Milan I, Jovanović, Topalović, Mišković, Praporčetović, Binički, Lešjanin), all as division commanders because all survived.
+- **New unit types and art:** Bulgarian infantry (Berdan), Serbian infantry (šajkača, Mauser–Milovanović), Bulgarian volunteers, Krupp and La Hitte guns with crews, hussars. Flags of Bulgaria and Serbia.
+- **Engine:** rifles, cannon and shells with splash, gun smoke, trenches with cover, scenario time and scale factors, `mapScale`, fast moves for railways, adaptive nav grid and spatial hash for big maps. See "Gunpowder era" under Architecture.
+- **Sounds:** `rifle`, `cannon`, `shell-burst` (synthesised placeholders, swappable like the rest).
+- Re-tested: thermopylae-1 Greeks hold; thermopylae-3 Persians win at 432 s; ice 357 s; ice-legend 332 s; identical to the code before this change. Sources: Wikipedia (Serbo-Bulgarian War, Battle of Slivnitsa) and the works cited there; strengths and casualties are disputed, see each battle's notes.
+
+### 2026-12-20: Divisions and commanders
+- **Data format:** `armies`, `divisions`, `commanders` on Scenario and `division` on RegimentDef. See "Divisions and commanders".
+- **Order of battle panel** under the forces panel: each side's overall commander, its divisions with commanders and live strength, and (click a division) a note and its regiments with status (formation, fighting, routing, surrendered, destroyed, not yet arrived). Clicking a regiment or name moves the camera there. The forces panel shows only side totals when a battle has divisions.
+- **Commanders on the map:** name tags above commanders fighting in a regiment (`RegimentDef.commander`), and dashed tags behind the division for commanders who led from the rear. A fallen commander gets a † and is struck through in the panel. A Commanders checkbox hides the tags.
+- **Hover cards** with title, dates, a short bio and the commander's fate in that battle. The briefing lists each side's commanders.
+- **Historical commanders** for all four battles, sourced from Herodotus (Thermopylae) and the Novgorod First, Laurentian and Livonian Rhymed chronicles (Peipus). Unrecorded leaders are marked as such.
+- On Thermopylae days 1-2 all commanders are division commanders, so Leonidas cannot fall before day 3. On day 3, Xerxes' brother Abrocomes leads the levies (he fell over Leonidas' body, 7.224). Re-tested: outcomes unchanged (day 1 Greeks hold; day 3 Persians win about 520 s; ice Rus win about 477 s; legend 167 drowned).
+
+### 2026-12-20: Formations and manoeuvres
+- **Formations:** phalanx (Greek hoplites), shieldwall (Novgorod militia), crescent (Persian levies on day 3), column, orb, plus the existing line, wedge and loose.
+- **Keeping formation:** soldiers hold their places while fighting, and ranks close up from behind instead of the block melting into a crowd.
+- **Manoeuvres:** marching in column and deploying near the enemy, flank attacks by cavalry, orb when surrounded, and the rear ranks pressing forward in contact.
+- All four battles re-tested; the outcomes are unchanged.
+
+### 2026-12-20
+- **Provinces:** HOI4-style named provinces and regions on both maps. Faint borders, the province name and the troops in it on hover, big curved region names when zoomed out, and a Provinces toggle. See "Provinces and regions".
+- **Sounds:** all sounds can be replaced with recordings via `public/audio/sounds.json`, with random variants and a volume per sound. The synth stays as the fallback.
+- **Flags:** flags keep their own proportions and can be PNG, JPG or WebP pictures.
+- **Units:** fixed spearmen with a shield having three hands. They now hold the spear one-handed.
+- **HUD:** the helots are a separate faction in the last stand, so Sparta shows 300 instead of counting the helots too.
+- Added this file.
+
+### 2026-12-19: Real battles, sound, flags, AI
+- **Terrain:** real terrain from the Copernicus DEM for Thermopylae and Lake Peipus. The ancient coast is restored at Thermopylae, and false ponds from the modern data are removed.
+- **Battles:** Thermopylae days 1–2, Thermopylae last stand, Battle on the Ice, and Battle on the Ice (legend), each with a briefing, captions and sources.
+- **Art:** units and flags as SVG files in the reference style. Real emblems: Λ for Sparta, the Achaemenid falcon, the Teutonic cross, the Dannebrog, the Novgorod banner and others.
+- **Sound:** synthesised battle sound. Music on battle start, from a YouTube link or an mp3.
+- **AI:** formations (line, wedge, loose), terrain-aware marching, reserves taking turns in the line, cavalry charge cycles, morale, rout and rally, fighting retreats, surrender, archers avoiding friendly fire.
+
+### 2026-12-19: Step 1, engine foundation
+- WebGPU renderer (height-coloured terrain, instanced sprites), simulation core, first test battles, camera controls.
+
+## Next up
+- Battle creator (terrain, units, factions in the browser), including drawing and naming provinces.
+- More premade battles.

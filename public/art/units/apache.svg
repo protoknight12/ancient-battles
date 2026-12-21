@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- apache: AH-64 Apache attack helicopter with rotor, stub wings and rocket pods. 1 unit = 1 metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M-0.6 0 L-2.6 0" fill="none" stroke="#2a1f17" stroke-width="0.36" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.6 0 L-2.6 0" fill="none" stroke="#6f7048" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="-2.75" y="-0.55" width="0.25" height="1.1" rx="0.08" fill="#6f7048" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-0.45" y="-1.35" width="0.55" height="2.7" rx="0.1" fill="#6f7048" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-0.55" y="-1.5" width="0.9" height="0.35" rx="0.15" fill="#4a443a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-0.55" y="1.15" width="0.9" height="0.35" rx="0.15" fill="#4a443a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.9 -0.45 L1.0 -0.4 Q1.9 0 1.0 0.4 L-0.9 0.45 Z" fill="#8c8a52" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="1.05" cy="0" r="0.25" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.45" cy="0" r="0.27" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-0.75" y="-0.3" width="0.5" height="0.6" rx="0.08" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M-2.2 -1.7 L2.0 1.7" fill="none" stroke="#2a1f17" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.2 -1.7 L2.0 1.7" fill="none" stroke="#3c3f44" stroke-width="0.09" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-1.8 1.9 L1.6 -1.9" fill="none" stroke="#2a1f17" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M-1.8 1.9 L1.6 -1.9" fill="none" stroke="#3c3f44" stroke-width="0.09" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="-0.1" cy="0" r="0.18" fill="#4a443a" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

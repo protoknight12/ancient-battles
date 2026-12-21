@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Thebes: the Boeotian shield, emblem of Boeotian coinage. -->
+  <rect x="3" y="3" width="144" height="94" rx="3" fill="#8f2a1e" stroke="#2a1f17" stroke-width="5"/>
+  <path d="M75 12 C100 12 108 30 100 42 C96 47 96 53 100 58 C108 70 100 88 75 88 C50 88 42 70 50 58 C54 53 54 47 50 42 C42 30 50 12 75 12 Z" fill="#e3b14a" stroke="#2a1f17" stroke-width="5"/>
+  <path d="M75 20 L75 80" stroke="#2a1f17" stroke-width="3"/>
+  <circle cx="75" cy="50" r="7" fill="#c98f2e" stroke="#2a1f17" stroke-width="3"/>
+</svg>

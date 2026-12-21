@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- coalition-infantry: Arab coalition soldier with rifle. 1 unit = 1 metre, facing right (+x). class="tint" takes the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.05" cy="0" r="0.33" fill="#8c8a52" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.05" cy="0" r="0.17" fill="#fff" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M-0.3 0.42 L0.35 0.32" fill="none" stroke="#2a1f17" stroke-width="0.29" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.3 0.42 L0.35 0.32" fill="none" stroke="#3c3f44" stroke-width="0.13" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0.2 0.34 L1.35 0.1" fill="none" stroke="#2a1f17" stroke-width="0.26" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.2 0.34 L1.35 0.1" fill="none" stroke="#3c3f44" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0.55 0.27 L0.62 0.55" fill="none" stroke="#2a1f17" stroke-width="0.24" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.55 0.27 L0.62 0.55" fill="none" stroke="#3c3f44" stroke-width="0.08" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="0.15" cy="0.38" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.75" cy="0.22" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- crossbowman: 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0" cy="0" r="0.27" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.1 0L1 0" fill="none" stroke="#2a1f17" stroke-width="0.34" stroke-linecap="round"/>
+<path d="M0.1 0L1 0" fill="none" stroke="#a8713f" stroke-width="0.12" stroke-linecap="round"/>
+<path d="M0.75 -0.45Q0.95 0 0.75 0.45" fill="none" stroke="#2a1f17" stroke-width="0.3" stroke-linecap="round"/>
+<path d="M0.75 -0.45Q0.95 0 0.75 0.45" fill="none" stroke="#c9ccd1" stroke-width="0.08" stroke-linecap="round"/>
+<circle cx="0.25" cy="0.12" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.55" cy="-0.1" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
