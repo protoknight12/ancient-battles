@@ -306,6 +306,13 @@ export class World {
     for (const r of this.regiments) {
       if (r.def.follow) r.leader = this.regiments.find((o) => o.def.name === r.def.follow) ?? null;
     }
+    // Deploy side by side, not on top of each other.
+    const from = this.regiments.map((r) => [r.ax, r.ay]);
+    for (let k = 0; k < 120; k++) this.separate(0.5);
+    for (const r of this.regiments) {
+      const dx = r.ax - from[r.index][0], dy = r.ay - from[r.index][1];
+      for (const u of r.units) { this.x[u] += dx; this.y[u] += dy; }
+    }
     // Each side's "rear": from the enemy's deployment towards its own. Broken men run this way.
     const cen = new Map<number, { x: number; y: number; n: number }>();
     for (const r of this.regiments) {
@@ -427,6 +434,42 @@ export class World {
     if (r.facing !== r.trigFor) { r.trigFor = r.facing; r.cosF = Math.cos(r.facing); r.sinF = Math.sin(r.facing); }
     const c = r.cosF, s = r.sinF;
     return [r.ax + c * f - s * l, r.ay + s * f + c * l];
+  }
+
+  /**
+   * Regiments of one side keep their own ground: where two blocks overlap, the smaller one edges away (along its
+   * front if it can, so lines stay level). Skirmishers, followers, orbs and men passing through are left alone.
+   */
+  private separate(step: number) {
+    const apart = (r: Regiment) => r.alive > 0 && r.arrived && !r.routed && !r.surrendered && !r.leader && !r.type.flies
+      && r.form !== 'loose' && r.form !== 'orb' && r.form !== 'column' && r.order !== 'withdraw' && (!r.mounted || r.cav === 'approach');
+    const half = (r: Regiment) => {
+      const w = Math.max(1, Math.min(this.formWidth(r), r.layoutN));
+      return [(Math.ceil(r.layoutN / w) * r.spacing) / 2, (w * r.spacing) / 2];
+    };
+    for (let i = 0; i < this.regiments.length; i++) {
+      for (let j = i + 1; j < this.regiments.length; j++) {
+        const a = this.regiments[i], b = this.regiments[j];
+        if (a.side !== b.side || !apart(a) || !apart(b)) continue;
+        let m = a.alive < b.alive ? a : b, o = m === a ? b : a;
+        if (m.engaged && !o.engaged) [m, o] = [o, m];
+        if (m.engaged) continue;
+        const c = Math.cos(o.facing), s = Math.sin(o.facing), dx = m.ax - o.ax, dy = m.ay - o.ay;
+        const [od, ow] = half(o), [md, mw] = half(m);
+        const k = Math.abs(Math.cos(m.facing - o.facing)), q = Math.abs(Math.sin(m.facing - o.facing));
+        const fwd = dx * c + dy * s, lat = dy * c - dx * s + m.shift - o.shift;
+        const inD = od + md * k + mw * q - Math.abs(fwd), inW = ow + mw * k + md * q - Math.abs(lat);
+        if (inD <= 0 || inW <= 0) continue;
+        const sideways: [number, number] = lat < 0 ? [s, -c] : [-s, c], back: [number, number] = fwd < 0 ? [-c, -s] : [c, s];
+        const tries: [[number, number], number][] = inW <= inD * 2 ? [[sideways, inW], [back, inD]] : [[back, inD], [sideways, inW]];
+        for (const [[ux, uy], depth] of tries) {
+          const d = Math.min(step, depth), nx = m.ax + ux * d, ny = m.ay + uy * d;
+          if (!this.terrain.walkable(nx, ny)) continue;
+          m.ax = nx; m.ay = ny;
+          break;
+        }
+      }
+    }
   }
 
   /** Squeeze the formation where the ground is narrow (a pass, a shore). */
@@ -789,6 +832,8 @@ export class World {
         }
       }
     }
+
+    this.separate(DT);
 
     // Reserves relieve worn-out or broken regiments (once a second).
     if (Math.floor(t) !== Math.floor(t - DT)) this.relieve();

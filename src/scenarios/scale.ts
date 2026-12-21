@@ -18,7 +18,12 @@ export function withMenPerCircle(sc: Scenario, per: number): Scenario {
     // 1885 (drawn 5 m apart), but never below the width of two men.
     const spacing = def.spacing === undefined ? undefined : Math.max(ut.radius * 2.3, def.spacing / Math.sqrt(k));
     const files = def.spacing === undefined ? Math.sqrt(k) : Math.sqrt(k) * def.spacing / (spacing as number) / Math.sqrt(k);
-    return { ...def, count, menPerUnit: per, spacing, width: Math.max(1, Math.round(def.width * files)) };
+    // A phalanx keeps its frontage and gets deeper: wider, it would grow into the regiments beside it.
+    const width = def.formation === 'phalanx' ? def.width : Math.max(1, Math.round(def.width * files));
+    // Followers stand off their leader by more as both blocks grow.
+    const grow = def.spacing === undefined ? Math.sqrt(k) : 1;
+    const followOffset = def.followOffset && { x: def.followOffset.x * grow, y: def.followOffset.y * grow };
+    return { ...def, count, menPerUnit: per, spacing, width, followOffset };
   });
   return { ...sc, regiments };
 }

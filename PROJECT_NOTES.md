@@ -142,6 +142,11 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 
 ## Changelog
 
+### 2026-12-21: Regiments keep their own ground
+- **Why they mixed:** fewer men per circle made every block wider by the square root of the extra circles, but the regiments stayed where they were, so neighbours stood inside each other (Spartans and Thespians at 2 men per circle).
+- **Now:** a phalanx keeps its authored frontage and gets deeper instead; follower offsets grow with the blocks (the ice wedge). `World.separate` edges apart any two same-side blocks that overlap, at deployment and during the battle, for every formation except loose, column and orb (followers, routed, engaged and withdrawing regiments are left alone). Some Desert Sabre 24th Infantry vehicles still overlap, and a sliver of the sergeants and Dorpat knights on the ice.
+- Re-ran every battle at its default level: all winners unchanged.
+
 ### 2026-12-21: Battle creator and UI tidy-up
 - **Battle creator** in the browser, on PC and phone (see "Battle creator").
 - **UI:** settings row folds away behind ⚙ (closed by default on phones, where it was unreachable before); compact phone top bar; side totals fold on tap; the briefing scrolls with Begin always in view; **Hide UI** (⛶ button or H; ☰ or Esc brings it back).
