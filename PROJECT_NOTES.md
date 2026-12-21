@@ -22,6 +22,7 @@ Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm in
 
 - Based on Boyan's reference image (surviv.io-like): flat colours and thick dark outlines (`#2a1f17`).
 - Each soldier is a big white body circle (`#f6f2e6`) with two small hand circles holding the weapon. Weapons, shields, mounts and equipment use the same style.
+- Vehicles, aircraft, guns and projectiles are cartoony but accurate (Boyan's second reference, 2026-12-21): thick outline, flat colour, a shaded lower half, a light rim, blue glass, visible hatches, grilles and markings. Each is modelled on top-view drawings of the real thing.
 - Faction colour goes on shields and horse cloths: SVG parts with `class="tint"`. Seen from far away, units fade to their faction colour.
 - Terrain is coloured by height with hillshading and contour lines on land. Water is blue. Frozen lakes are pale ice with soft mottling, and broken ice shows as ragged dark holes with a white rim.
 - Flags hang from a pole behind each regiment and ripple. Greek cities had no flags, so their banners carry the city's shield or coin emblem.
@@ -141,6 +142,9 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-21: Sprites redrawn in a cartoon style
+- All vehicle, aircraft, gun and projectile SVGs redrawn: cel shading, per-vehicle details checked against top-view references found online (skirts, hatches, turret boxes, drums, stores, rotor blades), spoked-wheel gun carriages with shot boxes. Gun crews are unchanged in number.
 
 ### 2026-12-21: Turrets, and new vehicle, aircraft and projectile art
 - **Turrets** (`UnitType.turret`: the tanks, IFVs, M109 and MLRS): `facing` is now the hull, which turns towards where it is driving (0.8 rad/s, backs up rather than spin round, slows while turning). `World.turret` turns at 1.2 rad/s onto its own target (`World.layGun`) and fires only when it bears, on the move and while withdrawing too. Muzzle flash from `World.muzzle`. To add one: set `turret` and provide `<id>.svg` (hull) and `<id>-turret.svg` (turret, pivot at the centre of the viewBox).

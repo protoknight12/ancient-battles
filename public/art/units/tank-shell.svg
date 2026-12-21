@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
 <!-- tank-shell: Tank round in flight: a finned dart with a glowing tracer. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
-<path d="M-2.9 0L.2 -.28V.28Z" fill="#ffb347" opacity=".8"/>
-<path d="M-.4 0L2.2 0" fill="none" stroke="#2a1f17" stroke-width="0.36" stroke-linecap="round"/><path d="M-.4 0L2.2 0" fill="none" stroke="#d9dde0" stroke-width="0.22" stroke-linecap="round"/>
-<path d="M2.0 -.3L2.9 0L2.0 .3Z" fill="#8a9096" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
-<path d="M-.4 0L-1.0 -.5L-.2 -.1ZM-.4 0L-1.0 .5L-.2 .1Z" fill="#8a9096" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-2.9 0L.2 -.36V.36Z" fill="#ff9a2e"  opacity=".85"/>
+<path d="M-2.0 0L.2 -.18V.18Z" fill="#ffe27a" />
+<path d="M-0.40 0.00L2.20 0.00" fill="none" stroke="#1d1712" stroke-width="0.42000000000000004" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M-0.40 0.00L2.20 0.00" fill="none" stroke="#d9dde0" stroke-width="0.26" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M-0.40 -0.06L2.20 -0.06" fill="none" stroke="#fff" stroke-width="0.0572" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"/>
+<path d="M2.0 -.34L2.9 0L2.0 .34Z" fill="#8a9096" stroke="#1d1712" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/><clipPath id="c1"><path d="M2.0 -.34L2.9 0L2.0 .34Z"/></clipPath><g clip-path="url(#c1)"><rect x="-3" y="0.0" width="6" height="6" fill="#000" opacity=".17"/><path d="M2.0 -.34L2.9 0L2.0 .34Z" fill="none" stroke="#fff" stroke-width="0.14" opacity=".32"/></g>
+<path d="M-.4 0L-1.05 -.55L-.2 -.12ZM-.4 0L-1.05 .55L-.2 .12Z" fill="#8a9096" stroke="#1d1712" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/><clipPath id="c2"><path d="M-.4 0L-1.05 -.55L-.2 -.12ZM-.4 0L-1.05 .55L-.2 .12Z"/></clipPath><g clip-path="url(#c2)"><rect x="-3" y="0.0" width="6" height="6" fill="#000" opacity=".17"/><path d="M-.4 0L-1.05 -.55L-.2 -.12ZM-.4 0L-1.05 .55L-.2 .12Z" fill="none" stroke="#fff" stroke-width="0.14" opacity=".32"/></g>
 </svg>
