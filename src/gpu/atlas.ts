@@ -20,6 +20,13 @@ export interface Atlas {
   cols: number;
   rows: number;
   unitCell: Map<string, number>;
+  /** Turret sprites of turreted vehicles, by unit id. */
+  turretCell: Map<string, number>;
+  muzzleCell: number;
+  tankShellCell: number;
+  bombCell: number;
+  rocketCell: number;
+  tracerCell: number;
   flagCell: Map<string, number>;
   arrowCell: number;
   javelinCell: number;
@@ -89,7 +96,7 @@ function fallbackUnit(c: CanvasRenderingContext2D) {
 
 export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Promise<Atlas> {
   const flags = [...new Map(factions.map((f) => [flagKey(f), f])).values()];
-  const total = types.length + flags.length + 11;
+  const total = types.length + types.filter((t) => t.turret).length + flags.length + 16;
   const rows = Math.ceil(total / COLS);
   const mk = () => {
     const cv = document.createElement('canvas');
@@ -114,6 +121,13 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
   const unitCell = new Map<string, number>();
   const jobs: Promise<void>[] = [];
   for (const t of types) { unitCell.set(t.id, cell); jobs.push(drawSvgCell(cell++, `units/${t.id}.svg`)); }
+
+  const turretCell = new Map<string, number>();
+  for (const t of types) if (t.turret) { turretCell.set(t.id, cell); jobs.push(drawSvgCell(cell++, `units/${t.id}-turret.svg`)); }
+  const muzzleCell = cell++;
+  jobs.push(drawSvgCell(muzzleCell, 'units/muzzle-flash.svg'));
+  const tankShellCell = cell++, bombCell = cell++, rocketCell = cell++, tracerCell = cell++;
+  jobs.push(drawSvgCell(tankShellCell, 'units/tank-shell.svg'), drawSvgCell(bombCell, 'units/bomb.svg'), drawSvgCell(rocketCell, 'units/rocket.svg'), drawSvgCell(tracerCell, 'units/tracer.svg'));
 
   const flagCell = new Map<string, number>();
   for (const f of flags) {
@@ -177,7 +191,7 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
   for (let i = 0; i < d.length; i += 4) { const a = d[i]; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a; }
   mask.getContext('2d')!.putImageData(id, 0, 0);
 
-  return { color, mask, cols: COLS, rows, unitCell, flagCell, arrowCell, javelinCell, stoneCell, wallCell, bulletCell, shellCell, smokeCell, blastCell, trenchCell, wireCell, gasCell };
+  return { color, mask, cols: COLS, rows, unitCell, turretCell, muzzleCell, tankShellCell, bombCell, rocketCell, tracerCell, flagCell, arrowCell, javelinCell, stoneCell, wallCell, bulletCell, shellCell, smokeCell, blastCell, trenchCell, wireCell, gasCell };
 }
 
 export function flagKey(f: FactionDef) {

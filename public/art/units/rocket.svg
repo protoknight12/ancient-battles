@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- rocket: MLRS / Grad rocket with its exhaust flame. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M-2.9 0Q-2.0 -.7 -1.2 -.3L-1.2 .3Q-2.0 .7 -2.9 0Z" fill="#ff9a2e"/>
+<path d="M-2.2 0Q-1.7 -.35 -1.2 -.2V.2Q-1.7 .35 -2.2 0Z" fill="#ffe27a"/>
+<rect x="-1.20" y="-0.28" width="2.90" height="0.56" rx="0.05" fill="#8c8a52" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M1.7 -.28L2.7 0L1.7 .28Z" fill="#3c3f44" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-1.2 -.28L-1.55 -.75H-1.0L-.7 -.28ZM-1.2 .28L-1.55 .75H-1.0L-.7 .28Z" fill="#5d6066" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

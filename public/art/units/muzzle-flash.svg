@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- muzzle-flash: Flash at a gun muzzle, pointing +x. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M-1.2 0L-.3 -.6L.1 -1.9L.6 -.6L2.9 0L.6 .6L.1 1.9L-.3 .6Z" fill="#ff9a2e"/>
+<path d="M-.7 0L0 -.35L2.0 0L0 .35Z" fill="#fff6c2"/>
+<circle cx="0" cy="0" r="0.45" fill="#ffe27a" stroke="#2a1f17" stroke-width="0" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

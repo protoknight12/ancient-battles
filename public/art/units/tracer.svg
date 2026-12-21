@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- tracer: Aircraft cannon round: a long tracer streak. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M-2.9 0L1.6 -.34Q2.9 0 1.6 .34Z" fill="#ff9a2e"/>
+<path d="M-1.2 0L1.6 -.18Q2.6 0 1.6 .18Z" fill="#fff6c2"/>
+</svg>

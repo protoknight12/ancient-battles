@@ -217,7 +217,7 @@ export class Renderer {
     // Build instances: fallen first, then walls, living units, projectiles, flags.
     const walls = t.walls ?? [];
     const trenches = t.trenches ?? [];
-    const total = w.n * 2 + walls.length + trenches.length + (t.wire ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / WIRE_PIECE), 0) + (w.scenario.gas ? GAS_COLS * GAS_ROWS : 0) + w.pCount * 2 + MAX_PUFFS + w.regiments.length + 8;
+    const total = w.n * 4 + walls.length + trenches.length + (t.wire ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / WIRE_PIECE), 0) + (w.scenario.gas ? GAS_COLS * GAS_ROWS : 0) + w.pCount * 2 + MAX_PUFFS + w.regiments.length + 8;
     // Maps drawn at a reduced scale can draw the soldiers bigger so they stay visible.
     const S = CELL_M * (w.scenario.spriteScale ?? 1);
     this.ensureInst(total);
@@ -235,9 +235,12 @@ export class Renderer {
     const hw = cw / 2 / cam.zoom + 10, hh = ch / 2 / cam.zoom + 10;
     const vis = (x: number, y: number) => Math.abs(x - cam.x) < hw && Math.abs(y - cam.y) < hh;
 
+    const turretOf = w.typeList.map((ut) => this.atlas.turretCell.get(ut.id));
     for (let i = 0; i < w.n; i++) {
       if (w.state[i] !== State.Dead || !vis(w.x[i], w.y[i])) continue;
       push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 1, 0, 0.9);
+      const tc = turretOf[w.type[i]];
+      if (tc !== undefined) push(w.x[i], w.y[i], S, S, w.turret[i], tc, tints[w.faction[i]], 1, 0, 0.9);
     }
     for (const [x1, y1, x2, y2] of trenches) {
       push((x1 + x2) / 2, (y1 + y2) / 2, Math.hypot(x2 - x1, y2 - y1) + 1, 2.4, Math.atan2(y2 - y1, x2 - x1), this.atlas.trenchCell, [1, 1, 1], 4, 0, 1);
@@ -257,7 +260,16 @@ export class Renderer {
     for (let i = 0; i < w.n; i++) {
       const st = w.state[i];
       if ((st !== State.Active && st !== State.Routing && st !== State.Surrendered) || !vis(w.x[i], w.y[i]) || w.typeList[w.type[i]].flies) continue;
-      push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 0, w.hitFlash[i], st === State.Surrendered ? 0.6 : 1);
+      const alpha = st === State.Surrendered ? 0.6 : 1;
+      push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 0, w.hitFlash[i], alpha);
+      const tc = turretOf[w.type[i]];
+      if (tc === undefined) continue;
+      push(w.x[i], w.y[i], S, S, w.turret[i], tc, tints[w.faction[i]], 0, w.hitFlash[i], alpha);
+      if (w.muzzle[i] > 0) {
+        // The flash sits at the muzzle; never smaller than a few pixels.
+        const reach = S * 0.48, fs = Math.max(S * 0.5, 12 / cam.zoom) * (1.4 - w.muzzle[i] * 0.4);
+        push(w.x[i] + Math.cos(w.turret[i]) * reach, w.y[i] + Math.sin(w.turret[i]) * reach, fs, fs, w.turret[i], this.atlas.muzzleCell, [1, 1, 1], 2, 0, w.muzzle[i]);
+      }
     }
     for (let p = 0; p < w.pCount; p++) {
       const f = w.pt[p] / w.pdur[p];
@@ -269,7 +281,13 @@ export class Renderer {
       if (kind === PK.Gun) {
         // Cannon tracers from a strafing run: long streaks, readable from far out.
         const ls = Math.max(5, 14 / cam.zoom);
-        push(x, y, ls, ls * 0.4, ang, this.atlas.bulletCell, [1, 1, 1], 2, 0, 1);
+        push(x, y, ls, ls, ang, this.atlas.tracerCell, [1, 1, 1], 2, 0, 1);
+        continue;
+      }
+      if (kind === PK.TankShell) {
+        // Flat and fast: a finned dart trailing its tracer.
+        const ls = Math.max(CELL_M * 0.6, 16 / cam.zoom);
+        push(x, y, ls, ls, ang, this.atlas.tankShellCell, [1, 1, 1], 2, 0, 1);
         continue;
       }
       if (kind === PK.Bullet) {
@@ -278,11 +296,12 @@ export class Renderer {
         push(x, y, ls, ls * 0.5, ang, this.atlas.bulletCell, [1, 1, 1], 2, 0, 0.9);
         continue;
       }
-      if (kind === PK.Shell || kind === PK.Bomb) {
+      if (kind === PK.Shell || kind === PK.Bomb || kind === PK.Rocket) {
+        const c = kind === PK.Bomb ? this.atlas.bombCell : kind === PK.Rocket ? this.atlas.rocketCell : this.atlas.shellCell;
         const arcS = 4 * f * (1 - f) * Math.min(120, len * 0.12);
         const ss = Math.max(CELL_M * 0.5, 9 / cam.zoom) * (1 + arcS * 0.01);
-        push(x + arcS * 0.3, y + arcS * 0.3, ss, ss, ang, this.atlas.shellCell, [0, 0, 0], 1, 0, 0.25);
-        push(x, y, ss, ss, ang, this.atlas.shellCell, [1, 1, 1], 2, 0, 1);
+        push(x + arcS * 0.3, y + arcS * 0.3, ss, ss, ang, c, [0, 0, 0], 1, 0, 0.25);
+        push(x, y, ss, ss, ang, c, [1, 1, 1], 2, 0, 1);
         continue;
       }
       const arc = 4 * f * (1 - f) * Math.min(25, len * 0.25);

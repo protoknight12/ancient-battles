@@ -42,6 +42,8 @@ export interface UnitType {
   discipline: number;
   /** Aircraft: fly over terrain and troops; nothing on the ground can hit or target them. */
   flies?: boolean;
+  /** The gun turns separately from the hull (art: <id>.svg hull and <id>-turret.svg, pivot at the centre). */
+  turret?: boolean;
   /** A fixed-wing aircraft (with flies): never stops, turns in wide circles and attacks in strafing or bombing runs. */
   jet?: 'gun' | 'bombs';
   /** On 'advance', halts at firing range like riflemen instead of closing in (tanks, IFVs, aircraft). */

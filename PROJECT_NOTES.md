@@ -128,7 +128,7 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 | `thermopylae-3` | Thermopylae, last stand | 2 men (4 authored) | The Persians win by about 480 s. Leonidas falls, the Thebans surrender, and the Spartans die under the arrows. |
 | `ice` | Battle on the Ice, 1242 | 1 man (2 authored) | The Rus win by about 440 s after the flank charges at 200 and 212 s. No one drowns. |
 | `ice-legend` | Battle on the Ice, legend | 1 man (2 authored) | As above, plus about 140 crusaders drowned. Almost no Rus drown. |
-| `desert-sabre` | Desert Sabre, 24-28 Feb 1991 | 100 men | Coalition wins at the ceasefire (400 s). Very few coalition losses; most Iraqi infantry surrenders. |
+| `desert-sabre` | Desert Sabre, 24-28 Feb 1991 | 100 men | Coalition wins at the ceasefire (400 s). Few coalition losses (about 800); most Iraqi infantry surrenders. |
 | `osowiec` | Osowiec, Attack of the Dead Men, 6 Aug 1915 | 2 men (5 authored; 1 available) | Russia wins at 480 s (11:00). The 13th Company survives in part and retakes the line; the Germans flee from about 278 s. About 1,400-1,650 Russian and 140-190 German dead. Kotlinsky may or may not fall. |
 | `shipka` | Defence of the Shipka Pass, 21–26 Aug 1877 (1 day = 115 s) | 10 men (guns 20) | The defenders hold to the time limit (about 700 s). About 4,200 Russian and Bulgarian men lost, and about 9,000 Ottoman. No commander dies. |
 | `slivnitsa` | Slivnitsa, 17–19 Nov 1885 | 5 men (10 authored; 2 and 1 available, losses unbalanced; guns 20) | Bulgaria wins at the time limit (680 s, night of 19 Nov). About 900 Bulgarian and 3,600 Serbian men lost. No commander dies. |
@@ -141,6 +141,12 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-21: Turrets, and new vehicle, aircraft and projectile art
+- **Turrets** (`UnitType.turret`: the tanks, IFVs, M109 and MLRS): `facing` is now the hull, which turns towards where it is driving (0.8 rad/s, backs up rather than spin round, slows while turning). `World.turret` turns at 1.2 rad/s onto its own target (`World.layGun`) and fires only when it bears, on the move and while withdrawing too. Muzzle flash from `World.muzzle`. To add one: set `turret` and provide `<id>.svg` (hull) and `<id>-turret.svg` (turret, pivot at the centre of the viewBox).
+- **Projectiles:** tank guns fire `PK.TankShell` (flat, finned dart), MLRS `PK.Rocket`; shells, bombs and tracers have their own art (`tank-shell`, `rocket`, `shell`, `bomb`, `tracer`, `muzzle-flash`, `blast`.svg), with a flash and fireball on impact.
+- **Art redrawn** top-down from each type's proportions and layout (all 11 turreted vehicles, A-10, F-15E, Apache). Dimensions were partly checked online (M60, Bradley, MLRS, A-10, Apache); the rest are from general knowledge.
+- Desert Sabre still ends with a coalition win at 400 s. Losses moved: coalition about 800 (was under 100), Iraq killed or knocked out about 49,000 (was 31,000-38,500).
 
 ### 2026-12-21: Flag creator
 - In the battle creator: Factions tab, **Make flag**. Layouts, three colours (or the faction colour, marked `class="tint"`), up to 12 emblems (stars, crescent, crosses, eagle, sun, shapes, lambda, letters) with position, size, turn and colour, live preview, SVG download. Works on phones.

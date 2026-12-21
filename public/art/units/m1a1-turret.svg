@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- m1a1-turret: M1A1 Abrams: long flat hull, full side skirts, angular wedge turret with a long bustle rack. Turret, pivot at the centre. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M0.7 0L2.75 0" fill="none" stroke="#2a1f17" stroke-width="0.31" stroke-linecap="round"/><path d="M0.7 0L2.75 0" fill="none" stroke="#b99a62" stroke-width="0.17" stroke-linecap="round"/>
+<rect x="1.60" y="-0.17" width="0.34" height="0.34" rx="0.08" fill="#b99a62" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-1.25 -.72L.05 -.82L.85 -.34V.34L.05 .82L-1.25 .72Z" fill="#b99a62" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.62" y="-0.66" width="0.34" height="1.32" rx="0.05" fill="#a98f5f" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.5" cy="0.36" r="0.24" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/><circle cx="-0.5" cy="0.36" r="0.13" fill="#fff" stroke="#2a1f17" stroke-width="0.06" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="-0.35" cy="-0.38" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/><circle cx="-0.35" cy="-0.38" r="0.11" fill="#fff" stroke="#2a1f17" stroke-width="0.06" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M-.2 .38L.35 .5" fill="none" stroke="#2a1f17" stroke-width="0.21" stroke-linecap="round"/><path d="M-.2 .38L.35 .5" fill="none" stroke="#4a443a" stroke-width="0.07" stroke-linecap="round"/>
+<rect x="-1.05" y="-0.14" width="0.30" height="0.28" rx="0.06" fill="#fff" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+</svg>

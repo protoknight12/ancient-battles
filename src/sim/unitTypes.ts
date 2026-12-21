@@ -104,7 +104,7 @@ export const UNIT_TYPES: Record<string, UnitType> = Object.fromEntries([
     ['iraqi-gun', 'Iraqi Artillery', 160, 0.2, 3, 17000, 30, 25, 600, 180, 0.35],
   ] as const).map(([id, name, hp, armour, speed, range, damage, cooldown, spread, blast, discipline]) =>
     t({ id, name, weapon: 'cannon', radius: 0.55, mass: 8, hp, armour, meleeDamage: 8, meleeReach: 1.4, speed, discipline, weight: 900,
-        standoff: true, ranged: { range, damage, cooldown, spread, ammo: 500, blast } })),
+        standoff: true, turret: id !== 'iraqi-gun', ranged: { range, damage, cooldown, spread, ammo: 500, blast } })),
   ...([
     ['a10', 'A-10 Thunderbolt II', 18, 4000, 220, 4, 150, 110],
     ['f16', 'Strike jet (F-16 / F-15E)', 26, 6000, 260, 9, 200, 130],

@@ -1,11 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
-<!-- t55: Iraqi T-55 / Type 69 with its dome turret. 1 unit = 1 metre, facing right (+x). class="tint" takes the faction colour. -->
-<rect x="-1.6" y="-1.25" width="3.2" height="0.5" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
-<rect x="-1.6" y="0.75" width="3.2" height="0.5" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
-<rect x="-1.4500000000000002" y="-0.9" width="2.9000000000000004" height="1.8" rx="0.25" fill="#9c8a62" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
-<rect x="-1.3" y="-0.75" width="0.45" height="1.5" rx="0.08" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
-<path d="M0.3 0 L2.45 0" fill="none" stroke="#2a1f17" stroke-width="0.32" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.3 0 L2.45 0" fill="none" stroke="#84734e" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M-0.65 0 a0.72 0.72 0 1 0 1.44 0 a0.72 0.72 0 1 0 -1.44 0 Z" fill="#84734e" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
-<circle cx="-0.2" cy="0" r="0.42" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
-<circle cx="-0.2" cy="0" r="0.22" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<!-- t55: T-55 / Type 69: small hull with a wide gap after the first road wheel, dome turret, 100 mm gun. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<rect x="-1.65" y="-1.02" width="3.40" height="0.46" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-1.4" cy="-0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.67" cy="-0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.05" cy="-0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.77" cy="-0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="1.5" cy="-0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.65" y="0.56" width="3.40" height="0.46" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-1.4" cy="0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.67" cy="0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.05" cy="0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.77" cy="0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="1.5" cy="0.79" r="0.19" fill="#6d665a" stroke="#2a1f17" stroke-width="0.05" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-1.57 -0.75H1.38L1.68 -0.45V0.45L1.38 0.75H-1.57Z" fill="#a98f5f" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-1.35 -0.57v1.14" stroke="#2a1f17" stroke-width="0.06"/>
+<path d="M-1.19 -0.57v1.14" stroke="#2a1f17" stroke-width="0.06"/>
+<path d="M-1.03 -0.57v1.14" stroke="#2a1f17" stroke-width="0.06"/>
+<path d="M-0.87 -0.57v1.14" stroke="#2a1f17" stroke-width="0.06"/>
+<rect x="-1.55" y="-0.60" width="0.34" height="0.55" rx="0.12" fill="#6b6049" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.55" y="0.05" width="0.34" height="0.55" rx="0.12" fill="#6b6049" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.53" y="-0.55" width="0.16" height="1.10" rx="0.06" fill="#fff" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="1.13" cy="0" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/><circle cx="1.13" cy="0" r="0.11" fill="#fff" stroke="#2a1f17" stroke-width="0.06" stroke-linejoin="round" paint-order="stroke" class="tint"/>
 </svg>

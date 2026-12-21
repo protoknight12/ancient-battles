@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- m60-turret: M60A3: tall hull with a pointed nose, long rounded turret with a tall commander cupola. Turret, pivot at the centre. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M0.8 0L2.7 0" fill="none" stroke="#2a1f17" stroke-width="0.29" stroke-linecap="round"/><path d="M0.8 0L2.7 0" fill="none" stroke="#b99a62" stroke-width="0.15" stroke-linecap="round"/>
+<rect x="1.55" y="-0.15" width="0.34" height="0.30" rx="0.08" fill="#b99a62" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-1.15 -.5Q-.7 -.74 .15 -.66Q.9 -.4 .9 0Q.9 .4 .15 .66Q-.7 .74 -1.15 .5Z" fill="#b99a62" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-1.45" y="-0.46" width="0.30" height="0.92" rx="0.08" fill="#a98f5f" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.3" cy="0.32" r="0.36" fill="#a98f5f" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.3" cy="0.32" r="0.24" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/><circle cx="-0.3" cy="0.32" r="0.13" fill="#fff" stroke="#2a1f17" stroke-width="0.06" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="-0.25" cy="-0.34" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/><circle cx="-0.25" cy="-0.34" r="0.11" fill="#fff" stroke="#2a1f17" stroke-width="0.06" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<rect x="-1.02" y="-0.14" width="0.28" height="0.28" rx="0.06" fill="#fff" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+</svg>

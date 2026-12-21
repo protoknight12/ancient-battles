@@ -1,6 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
-<!-- blast: the fireball of an air strike (cannon hit or bomb). -->
-<path d="M0 -2.8 L0.7 -1.4 L2.3 -1.9 L1.6 -0.4 L2.9 0.5 L1.3 0.9 L1.7 2.5 L0.2 1.6 L-1.1 2.8 L-1.2 1.1 L-2.8 0.9 L-1.6 -0.3 L-2.4 -1.8 L-0.8 -1.4 Z" fill="#e8622a" stroke="#2a1f17" stroke-width="0.25" stroke-linejoin="round" paint-order="stroke"/>
-<circle cx="0" cy="0" r="1.15" fill="#ffc13b"/>
-<circle cx="0" cy="0" r="0.55" fill="#fff3c4"/>
+<!-- blast: Explosion: fireball with flying earth. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M2.79 0.57L1.50 0.79L1.68 1.63L0.84 1.48L0.65 2.78L-0.10 1.70L-0.79 2.20L-1.00 1.38L-2.26 1.74L-1.58 0.62L-2.33 0.20L-1.67 -0.34L-2.52 -1.33L-1.22 -1.18L-1.15 -2.04L-0.38 -1.66L0.16 -2.85L0.57 -1.60L1.37 -1.89L1.35 -1.04L2.66 -1.03L1.69 -0.15Z" fill="#8a5a30" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M2.30 0.00L1.22 0.44L1.44 1.21L0.65 1.13L0.40 2.27L-0.23 1.28L-0.94 1.63L-1.00 0.84L-2.16 0.79L-1.30 0.00L-1.77 -0.65L-1.00 -0.84L-1.15 -1.99L-0.23 -1.28L0.33 -1.86L0.65 -1.13L1.76 -1.48L1.22 -0.44Z" fill="#ff8a1f"/>
+<path d="M1.50 0.55L0.66 0.61L0.55 1.19L0.04 0.90L-0.55 1.50L-0.61 0.66L-1.19 0.55L-0.90 0.04L-1.50 -0.55L-0.66 -0.61L-0.55 -1.19L-0.04 -0.90L0.55 -1.50L0.61 -0.66L1.19 -0.55L0.90 -0.04Z" fill="#ffd23f"/>
+<circle cx="0" cy="0" r="0.65" fill="#fff6c2" stroke="#2a1f17" stroke-width="0" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="2.28" cy="1.25" r="0.16" fill="#5b4630" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.84" cy="2.46" r="0.16" fill="#5b4630" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-2.57" cy="-0.41" r="0.16" fill="#5b4630" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.29" cy="-2.58" r="0.16" fill="#5b4630" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="2.17" cy="-1.43" r="0.16" fill="#5b4630" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
 </svg>

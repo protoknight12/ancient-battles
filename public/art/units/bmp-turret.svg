@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- bmp-turret: BMP-1: very low hull with a long pointed glacis, tiny cone turret, short 73 mm gun. Turret, pivot at the centre. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<path d="M0.35 0L1.55 0" fill="none" stroke="#2a1f17" stroke-width="0.26" stroke-linecap="round"/><path d="M0.35 0L1.55 0" fill="none" stroke="#93794c" stroke-width="0.12" stroke-linecap="round"/>
+<circle cx="0" cy="0" r="0.48" fill="#93794c" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.08" cy="0" r="0.22" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/><circle cx="-0.08" cy="0" r="0.12" fill="#fff" stroke="#2a1f17" stroke-width="0.06" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M.3 -.3L1.3 -.3" fill="none" stroke="#2a1f17" stroke-width="0.21" stroke-linecap="round"/><path d="M.3 -.3L1.3 -.3" fill="none" stroke="#6f7048" stroke-width="0.07" stroke-linecap="round"/>
+</svg>

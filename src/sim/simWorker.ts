@@ -40,7 +40,7 @@ function snapshot(w: World, stepMs: number): { snap: Snapshot; transfer: ArrayBu
   const snap: Snapshot = {
     time: w.time, winner: w.winner, winText: w.winText, stepMs,
     x: copy(w.x), y: copy(w.y), vx: copy(w.vx), vy: copy(w.vy), facing: copy(w.facing), hitFlash: copy(w.hitFlash),
-    state: copy(w.state), tgt: copy(w.tgt),
+    state: copy(w.state), tgt: copy(w.tgt), turret: copy(w.turret), muzzle: copy(w.muzzle),
     pCount: p, px0: copy(w.px0, p), py0: copy(w.py0, p), px1: copy(w.px1, p), py1: copy(w.py1, p), pt: copy(w.pt, p), pdur: copy(w.pdur, p), pkind: copy(w.pkind, p),
     puffX: copy(w.puffX), puffY: copy(w.puffY), puffAge: copy(w.puffAge), puffSize: copy(w.puffSize),
     evCount: w.evCount, evType: copy(w.evType, w.evCount), evX: copy(w.evX, w.evCount), evY: copy(w.evY, w.evCount),

@@ -18,6 +18,7 @@ export interface Snapshot {
   time: number; winner: number | null; winText: string; stepMs: number;
   x: Float32Array; y: Float32Array; vx: Float32Array; vy: Float32Array; facing: Float32Array; hitFlash: Float32Array;
   state: Uint8Array; tgt: Int32Array;
+  turret: Float32Array; muzzle: Float32Array;
   pCount: number; px0: Float32Array; py0: Float32Array; px1: Float32Array; py1: Float32Array; pt: Float32Array; pdur: Float32Array; pkind: Uint8Array;
   puffX: Float32Array; puffY: Float32Array; puffAge: Float32Array; puffSize: Float32Array;
   evCount: number; evType: Uint8Array; evX: Float32Array; evY: Float32Array;

@@ -20,6 +20,7 @@ export interface WorldView {
   readonly vx: Float32Array; readonly vy: Float32Array;
   readonly facing: Float32Array;
   readonly hitFlash: Float32Array;
+  readonly turret: Float32Array; readonly muzzle: Float32Array;
   readonly state: Uint8Array;
   readonly type: Uint8Array;
   readonly faction: Uint8Array;

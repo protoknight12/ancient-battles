@@ -1,11 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
-<!-- challenger: Challenger 1 tank with its long rifled gun. 1 unit = 1 metre, facing right (+x). class="tint" takes the faction colour. -->
-<rect x="-1.9" y="-1.25" width="3.8" height="0.5" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
-<rect x="-1.9" y="0.75" width="3.8" height="0.5" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
-<rect x="-1.75" y="-0.9" width="3.5" height="1.8" rx="0.25" fill="#b99a62" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
-<rect x="-1.5999999999999999" y="-0.75" width="0.45" height="1.5" rx="0.08" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
-<path d="M0.3 0 L2.95 0" fill="none" stroke="#2a1f17" stroke-width="0.32" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.3 0 L2.95 0" fill="none" stroke="#a88952" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M-1.0 -0.7 L0.3 -0.7 L0.95 -0.3 L0.95 0.3 L0.3 0.7 L-1.0 0.7 Z" fill="#a88952" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
-<circle cx="-0.2" cy="0" r="0.42" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
-<circle cx="-0.2" cy="0" r="0.22" fill="#fff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<!-- challenger: Challenger 1: big sloped Chobham turret with a flat face, stowage bins round the back, skirts. 1 unit = 1 sprite metre, facing right (+x). class="tint" takes the faction colour. -->
+<rect x="-2.30" y="-1.10" width="4.30" height="0.46" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-2.10" y="-1.08" width="3.90" height="0.32" rx="0.04" fill="#a98f5f" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-1.32 -1.08v0.32" stroke="#2a1f17" stroke-width="0.04"/>
+<path d="M-0.54 -1.08v0.32" stroke="#2a1f17" stroke-width="0.04"/>
+<path d="M0.24 -1.08v0.32" stroke="#2a1f17" stroke-width="0.04"/>
+<path d="M1.02 -1.08v0.32" stroke="#2a1f17" stroke-width="0.04"/>
+<rect x="-2.30" y="0.64" width="4.30" height="0.46" rx="0.2" fill="#4a443a" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/>
+<rect x="-2.10" y="0.76" width="3.90" height="0.32" rx="0.04" fill="#a98f5f" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-1.32 0.76v0.32" stroke="#2a1f17" stroke-width="0.04"/>
+<path d="M-0.54 0.76v0.32" stroke="#2a1f17" stroke-width="0.04"/>
+<path d="M0.24 0.76v0.32" stroke="#2a1f17" stroke-width="0.04"/>
+<path d="M1.02 0.76v0.32" stroke="#2a1f17" stroke-width="0.04"/>
+<path d="M-2.22 -0.83H1.62L1.92 -0.53V0.53L1.62 0.83H-2.22Z" fill="#cdb179" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-2.00 -0.65v1.29" stroke="#2a1f17" stroke-width="0.06"/>
+<path d="M-1.84 -0.65v1.29" stroke="#2a1f17" stroke-width="0.06"/>
+<path d="M-1.68 -0.65v1.29" stroke="#2a1f17" stroke-width="0.06"/>
+<path d="M-1.52 -0.65v1.29" stroke="#2a1f17" stroke-width="0.06"/>
+<rect x="-2.18" y="-0.55" width="0.16" height="1.10" rx="0.06" fill="#fff" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="1.38" cy="0" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/><circle cx="1.38" cy="0" r="0.11" fill="#fff" stroke="#2a1f17" stroke-width="0.06" stroke-linejoin="round" paint-order="stroke" class="tint"/>
 </svg>

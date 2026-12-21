@@ -40,6 +40,7 @@ class RemoteWorld implements WorldView {
   time = 0; winner: number | null = null; winText = '';
   x: Float32Array = new Float32Array(0); y: Float32Array = new Float32Array(0); vx: Float32Array = new Float32Array(0); vy: Float32Array = new Float32Array(0);
   facing: Float32Array = new Float32Array(0); hitFlash: Float32Array = new Float32Array(0); state: Uint8Array = new Uint8Array(0); tgt: Int32Array = new Int32Array(0);
+  turret: Float32Array = new Float32Array(0); muzzle: Float32Array = new Float32Array(0);
   pCount = 0;
   px0: Float32Array = new Float32Array(0); py0: Float32Array = new Float32Array(0); px1: Float32Array = new Float32Array(0); py1: Float32Array = new Float32Array(0);
   pt: Float32Array = new Float32Array(0); pdur: Float32Array = new Float32Array(0); pkind: Uint8Array = new Uint8Array(0);
@@ -57,7 +58,7 @@ class RemoteWorld implements WorldView {
   apply(s: Snapshot): ArrayBuffer[] {
     const old: ArrayBuffer[] = [];
     const self = this as unknown as Record<string, unknown>;
-    for (const k of ['x', 'y', 'vx', 'vy', 'facing', 'hitFlash', 'state', 'tgt', 'px0', 'py0', 'px1', 'py1', 'pt', 'pdur', 'pkind', 'puffX', 'puffY', 'puffAge', 'puffSize'] as const) {
+    for (const k of ['x', 'y', 'vx', 'vy', 'facing', 'hitFlash', 'state', 'tgt', 'turret', 'muzzle', 'px0', 'py0', 'px1', 'py1', 'pt', 'pdur', 'pkind', 'puffX', 'puffY', 'puffAge', 'puffSize'] as const) {
       const prev = self[k] as ArrayBufferView;
       if (prev.byteLength) old.push(prev.buffer as ArrayBuffer);
       self[k] = s[k];

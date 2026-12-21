@@ -14,7 +14,7 @@ export enum Ev {
 }
 
 /** Projectile kinds (World.pkind), also used by the renderer. */
-export enum PK { Arrow = 1, Javelin = 2, Stone = 3, Bullet = 4, Shell = 5, Gun = 6, Bomb = 7 }
+export enum PK { Arrow = 1, Javelin = 2, Stone = 3, Bullet = 4, Shell = 5, Gun = 6, Bomb = 7, TankShell = 8, Rocket = 9 }
 
 export const DT = 1 / 30;
 /** Units at least this heavy (kg, rider plus horse) can break thin ice. */
@@ -26,6 +26,8 @@ export const MAX_PUFFS = 6000;
 /** Seconds a puff of smoke lingers. */
 export const PUFF_LIFE = 3.5;
 const GRID = 2;
+/** Radians per second a hull and a turret can turn. */
+const HULL_RATE = 0.8, TURRET_RATE = 1.2;
 const SCAN = 12; // how far a soldier looks for someone to fight
 /** Coarse cells (in GRID cells per side) that record which sides are present, so a soldier with no enemy
  *  anywhere near can skip the fine search (target finding done per cell, after Schaep's battle-simulator research). */
@@ -169,6 +171,9 @@ export class World {
   readonly type: Uint8Array;
   readonly slot: Int32Array;
   readonly hitFlash: Float32Array;
+  /** Turreted vehicles: where the gun points (`facing` is the hull), the flash of the last shot, and whom it is laid on. */
+  readonly turret: Float32Array; readonly muzzle: Float32Array;
+  private aimAt: Int32Array;
   readonly tgt: Int32Array;
   readonly attackers: Uint8Array;
   private attackersNext: Uint8Array;
@@ -231,6 +236,7 @@ export class World {
     this.reg = new Uint16Array(n); this.type = new Uint8Array(n);
     this.slot = new Int32Array(n); this.hitFlash = new Float32Array(n);
     this.tgt = new Int32Array(n).fill(-1);
+    this.turret = new Float32Array(n); this.muzzle = new Float32Array(n); this.aimAt = new Int32Array(n).fill(-1);
     this.attackers = new Uint8Array(n); this.attackersNext = new Uint8Array(n);
     this.radius = new Float32Array(n); this.mass = new Float32Array(n);
 
@@ -282,7 +288,7 @@ export class World {
         const jitter = loose ? 0.8 : 0.15;
         this.x[u] = sx + (this.rand() - 0.5) * jitter;
         this.y[u] = sy + (this.rand() - 0.5) * jitter;
-        this.facing[u] = def.facing;
+        this.facing[u] = def.facing; this.turret[u] = def.facing;
         this.hp[u] = type.hp;
         this.cd[u] = this.rand() * type.meleeCooldown;
         this.rcd[u] = this.rand() * (type.ranged?.cooldown ?? 1);
@@ -1169,9 +1175,15 @@ export class World {
     this.px0[k] = this.x[i]; this.py0[k] = this.y[i];
     this.px1[k] = tx + Math.cos(a) * rr; this.py1[k] = ty + Math.sin(a) * rr;
     this.pt[k] = 0;
-    this.pdur[k] = kind === PK.Bullet ? 0.05 + d / 420 : kind === PK.Shell ? 0.8 + d / 260 : 0.5 + d / (kind === 2 ? 22 : kind === 3 ? 35 : 45);
+    this.pdur[k] = kind === PK.Bullet ? 0.05 + d / 420 : kind === PK.TankShell ? 0.15 + d / 900 : kind === PK.Rocket ? 1 + d / 200 : kind === PK.Shell ? 0.8 + d / 260 : 0.5 + d / (kind === 2 ? 22 : kind === 3 ? 35 : 45);
     const ut = this.typeList[this.type[i]];
     this.pdmg[k] = dmg; this.pside[k] = this.side[i]; this.pkind[k] = kind; this.pblast[k] = ut.ranged?.blast ?? 0;
+    if (kind === PK.TankShell || kind === PK.Rocket) {
+      const a0 = Math.atan2(ty - this.y[i], tx - this.x[i]);
+      this.puff(this.x[i] + Math.cos(a0) * 2.5, this.y[i] + Math.sin(a0) * 2.5, 1.6);
+      this.emit(Ev.Cannon, this.x[i], this.y[i]);
+      return;
+    }
     if (kind === PK.Bullet || kind === PK.Shell) {
       // Black powder: a cloud of smoke just in front of the muzzle.
       const a0 = Math.atan2(ty - this.y[i], tx - this.x[i]), m = kind === PK.Shell ? 2.5 : 0.9;
@@ -1181,6 +1193,35 @@ export class World {
     }
     const crossbow = ut.id === 'crossbowman';
     this.emit(kind === 2 ? Ev.Javelin : kind === 3 ? Ev.Sling : crossbow ? Ev.Crossbow : Ev.Bow, this.x[i], this.y[i]);
+  }
+
+  /** Turn the turret onto a target and fire once it bears. The hull may be driving somewhere else. */
+  private layGun(i: number, r: Regiment, ut: UnitType, started: boolean) {
+    const rg = ut.ranged!, x = this.x[i], y = this.y[i];
+    const inRange = (j: number) => {
+      const d = Math.hypot(this.x[j] - x, this.y[j] - y);
+      return d <= rg.range && d >= 6 * this.rangeK;
+    };
+    let t = this.tgt[i] >= 0 ? this.tgt[i] : this.aimAt[i];
+    if (t >= 0 && !(this.live(t) && (t === this.tgt[i] || inRange(t)))) t = -1;
+    if (t < 0 && r.target && started && this.ammo[i] > 0 && r.order !== 'surrender') {
+      const units = r.target.units;
+      for (let tries = 0; tries < 3 && t < 0; tries++) {
+        const pick = units[(this.rand() * units.length) | 0];
+        if (this.live(pick) && inRange(pick)) t = pick;
+      }
+    }
+    this.aimAt[i] = t;
+    const want = t >= 0 ? Math.atan2(this.y[t] - y, this.x[t] - x) : this.facing[i];
+    const off = wrapAngle(want - this.turret[i]);
+    this.turret[i] += Math.max(-TURRET_RATE * DT, Math.min(TURRET_RATE * DT, off));
+    if (t < 0 || t === this.tgt[i] || Math.abs(off) > 0.08 || this.rcd[i] > 0 || this.ammo[i] <= 0 || !started) return;
+    this.rcd[i] = rg.cooldown * (0.8 + this.rand() * 0.4);
+    this.aimAt[i] = -1;
+    if (this.friendNear(this.x[t], this.y[t], r.side, Math.max(0.6, 4 * this.rangeK))) return;
+    this.fire(i, this.x[t], this.y[t], rg.damage, rg.spread, rg.range, ut.id === 'mlrs' ? PK.Rocket : ut.id === 'm109' ? PK.Shell : PK.TankShell);
+    this.ammo[i]--;
+    this.muzzle[i] = 1;
   }
 
   /** A puff of gun smoke (size = radius in metres). */
@@ -1220,7 +1261,8 @@ export class World {
       if (this.pt[k] >= this.pdur[k]) {
         const x = this.px1[k], y = this.py1[k], side = this.pside[k];
         const air = this.pkind[k] === PK.Gun ? 2.5 : this.pkind[k] === PK.Bomb ? 6 : 0;
-        if ((this.pkind[k] === PK.Shell || air) && this.pblast[k] > 0) { this.burst(x, y, side, this.pdmg[k], this.pblast[k], this.px0[k], this.py0[k], air); continue; }
+        const pk = this.pkind[k], flame = air || (pk === PK.TankShell ? 1.8 : pk === PK.Rocket ? 3.5 : 0);
+        if ((pk === PK.Shell || pk === PK.TankShell || pk === PK.Rocket || air) && this.pblast[k] > 0) { this.burst(x, y, side, this.pdmg[k], this.pblast[k], this.px0[k], this.py0[k], flame); continue; }
         let best = -1, bd = Infinity;
         const { rCols, rRows, cellStart, cellItems, cellKey } = this;
         const cx0 = Math.max(0, ((x - 1.2) / GRID) | 0), cx1 = Math.min(rCols - 1, ((x + 1.2) / GRID) | 0);
@@ -1306,6 +1348,7 @@ export class World {
       this.cd[i] -= DT; this.rcd[i] -= DT;
       let dvx = 0, dvy = 0, speed = Math.max(ut.speed, r.speedOverride * 1.15);
       const started = this.time >= (r.def.delay ?? 0);
+      const hull = this.facing[i];
 
       if (st === State.Surrendered) {
         const [sx, sy] = this.slotPos(r, this.slot[i]);
@@ -1432,7 +1475,7 @@ export class World {
           const firearm = ut.weapon === 'rifle' || ut.weapon === 'cannon';
           const shooting = r.order === 'shoot' || r.order === 'skirmish' || r.order === 'hold' || r.order === 'advance' || (firearm && r.order === 'defend');
           const rk = this.rangeK;
-          if (ut.ranged && ut.ranged.range >= 50 * rk && shooting && this.ammo[i] > 0 && this.rcd[i] <= 0 && r.target && started && r.order !== 'withdraw') {
+          if (ut.ranged && !ut.turret && ut.ranged.range >= 50 * rk && shooting && this.ammo[i] > 0 && this.rcd[i] <= 0 && r.target && started && r.order !== 'withdraw') {
             const tg = r.target;
             const d = Math.hypot(tg.cx - this.x[i], tg.cy - this.y[i]);
             if (d < ut.ranged.range + 30 * rk) {
@@ -1462,6 +1505,18 @@ export class World {
           const da = wrapAngle(r.facing + (r.slotFace ? r.slotFace[this.slot[i]] : 0) - this.facing[i]);
           this.facing[i] += da * 0.12;
         }
+      }
+
+      if (ut.turret) {
+        if (st === State.Active) this.layGun(i, r, ut, started);
+        // The hull turns towards the way it is going, at a limited rate, and backs up rather than spin right round.
+        const moving = Math.hypot(dvx, dvy) > 0.2;
+        const go = Math.atan2(dvy, dvx);
+        let want = moving ? go : r.facing;
+        if (moving && Math.abs(wrapAngle(go - hull)) > 2.4) want = go + Math.PI;
+        this.facing[i] = hull + Math.max(-HULL_RATE * DT, Math.min(HULL_RATE * DT, wrapAngle(want - hull)));
+        // Tracks don't slide sideways: slow until the hull has come round.
+        if (moving) speed *= Math.max(0.2, Math.abs(Math.cos(wrapAngle(go - this.facing[i]))));
       }
 
       if ((dvx || dvy) && !ut.flies) {
@@ -1581,7 +1636,10 @@ export class World {
   }
 
   private decayFlash() {
-    for (let i = 0; i < this.n; i++) if (this.hitFlash[i] > 0) this.hitFlash[i] = Math.max(0, this.hitFlash[i] - DT * 4);
+    for (let i = 0; i < this.n; i++) {
+      if (this.hitFlash[i] > 0) this.hitFlash[i] = Math.max(0, this.hitFlash[i] - DT * 4);
+      if (this.muzzle[i] > 0) this.muzzle[i] = Math.max(0, this.muzzle[i] - DT * 6);
+    }
   }
 
   private checkVictory() {
