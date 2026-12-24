@@ -33,6 +33,7 @@ Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm in
 | --- | --- |
 | `src/sim/types.ts` | Data types: unit types, regiments, orders, factions, scenarios, terrain. |
 | `src/sim/unitTypes.ts` | Unit catalogue: stats, weapons, shields, mounts, weight (for ice). |
+| `src/sim/damage.ts` | What a hit does: the missile table and vehicle armour penetration. See "Damage". |
 | `src/sim/terrain.ts` | Heights, slopes (`maxSlope`), water, fords, breakable ice, walls, trenches (`inTrench`), A* path finding on a grid of 8 m or coarser on big maps (`navCell`). |
 | `src/sim/view.ts`, `protocol.ts`, `simWorker.ts`, `remote.ts` | The simulation runs in a Web Worker. `WorldView` is what the renderer, audio and UI read; `WorkerSim` (worker, default) and `LocalSim` (main thread, `?noworker`) both implement `Sim`. See "Performance". |
 | `src/scenarios/scale.ts` | `withMenPerCircle` re-draws a battle at fewer men per circle, and `DETAIL` lists the validated levels and default per battle. |
@@ -66,6 +67,14 @@ Useful AI concepts:
 - **Return to plan:** routed regiments that rally go back to their latest scripted order. A scripted charge or advance also rallies a routed regiment (officers driving the men back).
 - **Aftermath:** once a battle is decided, routers keep fleeing for 120 s.
 - **Thin ice:** `terrain.thinIce` patches give way only under armoured riders (weight of 700 or more).
+
+## Damage
+
+- **Missiles against men** (`World.missileHit`, table `MISSILES`): a round arriving at a man first has to strike him (`hit`; a miss just lands, no red flash). A shield (from the front) or armour then stops it or not. What gets through disables him at once (`down`) or wounds him (`WOUND`), and a second wound finishes him. So no man survives two penetrating hits (a commander has 3x hp). Wounded men stay faintly red.
+- **Melee against men** still wears down hit points, reduced by armour and shields.
+- **Vehicles** (`UnitType.turret`): never worn down. `penetrationChance(missile, gun damage, armour, frontal)` says if a round gets through; then it knocks the vehicle out (75%) or damages it (a second finishes it). Small arms and arrows never do; infantry at arm's length rarely (grenade through a hatch). Bombs and aircraft guns beat almost any armour on a direct hit. A shell or bomb within half its blast radius is a direct hit; a near miss only troubles thin armour (< 0.5).
+- **Balance:** the `hit` column and a scenario's `damageFactor` (chance to strike, for missiles; damage, for melee) set how fast a battle bleeds. Re-run every battle after touching either.
+- Heavy and light missiles are told apart by `Missile` (`src/sim/damage.ts`): arrow, javelin, stone and bullet are small arms; shell, tank-shell, rocket, air-gun and bomb are heavy.
 
 ## Performance
 
@@ -101,7 +110,7 @@ Each battle can list its order of battle: armies (one per side), divisions, regi
 UI (`src/ui/oob.ts`): an Order of battle panel (sides > divisions > regiments with live strength and the commander), commander markers on the map with names and a hover bio card, and the commanders in the briefing.
 
 Gunpowder era (1885), added for the Serbo-Bulgarian War:
-- **Scenario factors:** `speedFactor` (time compression: marches run this many times faster), `rangeFactor` and `damageFactor` (scale every missile's range and damage), `spriteScale` (draw soldiers and gun smoke bigger or smaller; the campaign uses 0.15, about true size at 1:250). On maps with `mapScale` > 1, rout distances shrink (`routScale`) and the routed stop a few kilometres back instead of leaving the field; soldier-AI distances for shooting scale with `rangeFactor` (`rangeK`). `terrain.mapScale` says how many real metres one world metre is (the campaign map is 1:250), so slopes and shading stay right.
+- **Scenario factors:** `speedFactor` (time compression: marches run this many times faster), `rangeFactor` and `damageFactor` (scale every missile's range and chance to strike), `spriteScale` (draw soldiers and gun smoke bigger or smaller; the campaign uses 0.15, about true size at 1:250). On maps with `mapScale` > 1, rout distances shrink (`routScale`) and the routed stop a few kilometres back instead of leaving the field; soldier-AI distances for shooting scale with `rangeFactor` (`rangeK`). `terrain.mapScale` says how many real metres one world metre is (the campaign map is 1:250), so slopes and shading stay right.
 - **Weapons:** `rifle`, `cannon`, `sabre`. Missile kinds `PK.Bullet` (flat, fast) and `PK.Shell` (arcs, `ranged.blast` metres of splash on enemies only). Rifles and guns fire under `defend` too. Riflemen on `advance` halt at 0.55 of their range and keep firing; only `charge` sends them in with the bayonet.
 - **Smoke:** every shot leaves a puff (ring buffer of `MAX_PUFFS`, `PUFF_LIFE` s).
 - **Trenches:** `terrain.trenches` polylines. Men in them take 0.3 of missile damage (0.4 from cannon) unless their regiment is advancing or charging.
@@ -142,6 +151,11 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-24: Realistic damage
+- Boyan: soldiers took 10-30 arrows without dying, and tanks took hundreds of bullets and bombs. New model, see "Damage" (`src/sim/damage.ts`). Before, a hoplite took about 70 arrows from the front and an M1A1 about 240 bombs; now two hits that get through put anyone down, and a tank is either penetrated or untouched.
+- Slivnitsa `damageFactor` 1.6 -> 1.1.
+- All nine battles run headless to the end (two seeds, default detail): same winners as before. Losses are close to before, except: Germans at Osowiec about 460 (was 110; sources disagree), Iraq about 60,000 killed or knocked out (was 49,000), coalition under 200 (was 500), Immortals in the Thermopylae last stand vary a lot between runs (350-1,900).
 
 ### 2026-12-21: Sprites redrawn in a cartoon style
 - All vehicle, aircraft, gun and projectile SVGs redrawn: cel shading, per-vehicle details checked against top-view references found online (skirts, hatches, turret boxes, drums, stores, rotor blades), spoked-wheel gun carriages with shot boxes. Gun crews are unchanged in number.

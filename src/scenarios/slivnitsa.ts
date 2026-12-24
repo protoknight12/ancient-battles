@@ -277,7 +277,7 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
       factions: FACTIONS,
       regiments,
       speedFactor: 14,
-      damageFactor: 1.6,
+      damageFactor: 1.1,
       events: [
         { at: 0, text: '17 November 1885, morning. Rain and mist over Slivnitsa. The Serbian Danube and Šumadija divisions face the Bulgarian trenches across the Dragoman road.', sound: 'horn' },
         { at: 35, text: 'Prince Alexander sends three battalions against the Serbian right. They surprise the Danube Division in the mist.', sound: 'cry' },

@@ -166,7 +166,7 @@ export const UNIT_TYPES: Record<string, UnitType> = Object.fromEntries([
         arc: 1.2, ranged: { range: 550, damage: 20, cooldown: 1.2, spread: 16, ammo: 3000 } }),
     t({ id: 'bunker-mg', name: 'Bunker (machine gun)', weapon: 'rifle', static: true, radius: 2.3, hp: 1500, armour: 0.4, fortified: [0.02, 0.2],
         arc: 1.0, ranged: { range: 900, damage: 16, cooldown: 0.5, spread: 14, ammo: 6000 } }),
-    t({ id: 'mg-nest', name: 'Machine-gun nest (sandbags)', weapon: 'rifle', static: true, radius: 1.6, hp: 300, armour: 0.6,
+    t({ id: 'mg-nest', name: 'Machine-gun nest (sandbags)', weapon: 'rifle', static: true, radius: 1.6, hp: 300, armour: 0.3, fortified: [0.6, 1],
         arc: 1.6, ranged: { range: 900, damage: 16, cooldown: 1.0, spread: 16, ammo: 3000 } }),
     t({ id: 'tower', name: 'Archer tower', weapon: 'bow', static: true, radius: 2.0, hp: 900, armour: 0.3, fortified: [0.1, 0.3],
         ranged: { range: 180, damage: 15, cooldown: 0.8, spread: 6, ammo: 600 } }),
