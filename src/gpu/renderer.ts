@@ -1,6 +1,7 @@
 import { buildAtlas, CELL_M, flagKey, type Atlas } from './atlas';
 import { spriteWGSL, terrainWGSL } from './shaders';
 import { MAX_PUFFS, PK, PUFF_LIFE, State } from '../sim/world';
+import { MAX_SWIMMERS, SHIP_FIELDS, SWIM_FIELDS } from '../sim/naval';
 import type { WorldView as World } from '../sim/view';
 import { gasDensity } from '../sim/gas';
 import { MAX_PROVINCES, type Provinces } from '../map/provinces';
@@ -10,6 +11,8 @@ const FLOATS_PER_INST = 12;
 const GAS_COLS = 7, GAS_ROWS = 40;
 /** Length in metres of one tile of barbed wire. */
 const WIRE_PIECE = 4;
+/** Wave crests drawn while a swell runs, and the spacing of their grid in metres. */
+const CRESTS = 400, CREST_GAP = 90;
 /** Length in metres of one tile of wall or sandbags, and how thick each kind is drawn. */
 const WORK_TILE = 4;
 const WORK_THICK = { wall: 3.6, palisade: 2.4, gate: 3, rubble: 5, bridge: 7, sandbags: 2.4 };
@@ -224,7 +227,8 @@ export class Renderer {
     const tiles = (x1: number, y1: number, x2: number, y2: number) => Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / WORK_TILE));
     const workTiles = w.terrain.works.pieces.reduce((n, p) => n + tiles(p.x1, p.y1, p.x2, p.y2) + 1, 0)
       + sandbags.reduce((n, [x1, y1, x2, y2]) => n + tiles(x1, y1, x2, y2), 0);
-    const total = workTiles + w.n * 4 + walls.length + trenches.length + (t.wire ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / WIRE_PIECE), 0) + (w.scenario.gas ? GAS_COLS * GAS_ROWS : 0) + w.pCount * 2 + MAX_PUFFS + w.regiments.length + 8;
+    const total = workTiles + w.n * 4 + walls.length + trenches.length + (t.wire ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / WIRE_PIECE), 0) + (w.scenario.gas ? GAS_COLS * GAS_ROWS : 0) + w.pCount * 2 + MAX_PUFFS + w.regiments.length + 8
+      + (w.scenario.naval ? CRESTS + MAX_SWIMMERS : 0) + (w.ship.length > 1 ? w.n * 3 : 0);
     // Maps drawn at a reduced scale can draw the soldiers bigger so they stay visible.
     const S = CELL_M * (w.scenario.spriteScale ?? 1);
     this.ensureInst(total);
@@ -243,8 +247,9 @@ export class Renderer {
     const vis = (x: number, y: number) => Math.abs(x - cam.x) < hw && Math.abs(y - cam.y) < hh;
 
     const turretOf = w.typeList.map((ut) => this.atlas.turretCell.get(ut.id));
+    this.ships(cam, time, push, vis, cellOf, tints);
     for (let i = 0; i < w.n; i++) {
-      if (w.state[i] !== State.Dead || !vis(w.x[i], w.y[i])) continue;
+      if (w.state[i] !== State.Dead || !vis(w.x[i], w.y[i]) || w.typeList[w.type[i]].ship) continue;
       push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 1, 0, 0.9);
       const tc = turretOf[w.type[i]];
       if (tc !== undefined) push(w.x[i], w.y[i], S, S, w.turret[i], tc, tints[w.faction[i]], 1, 0, 0.9);
@@ -281,7 +286,7 @@ export class Renderer {
     });
     for (let i = 0; i < w.n; i++) {
       const st = w.state[i];
-      if ((st !== State.Active && st !== State.Routing && st !== State.Surrendered) || !vis(w.x[i], w.y[i]) || w.typeList[w.type[i]].flies) continue;
+      if ((st !== State.Active && st !== State.Routing && st !== State.Surrendered) || !vis(w.x[i], w.y[i]) || w.typeList[w.type[i]].flies || w.typeList[w.type[i]].ship) continue;
       const alpha = st === State.Surrendered ? 0.6 : 1;
       push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 0, w.hitFlash[i], alpha);
       const tc = turretOf[w.type[i]];
@@ -409,6 +414,74 @@ export class Renderer {
     pass.draw(6, k);
     pass.end();
     d.queue.submit([enc.finish()]);
+  }
+
+  /** The sea: wave crests in a swell, wrecks, hulls with their oars and wakes, and the men in the water. */
+  private ships(cam: Camera, time: number,
+    push: (x: number, y: number, sx: number, sy: number, ang: number, cell: number, rgb: [number, number, number], mode: number, flash: number, alpha: number) => void,
+    vis: (x: number, y: number) => boolean, cellOf: number[], tints: [number, number, number][]) {
+    const w = this.world, sea = w.scenario.naval;
+    const white: [number, number, number] = [1, 1, 1];
+    const swell = sea?.swell;
+    if (swell && w.time >= swell.at && w.time < swell.at + swell.for) {
+      // Crests rolling with the wind over the water in view.
+      const fade = Math.min(1, (w.time - swell.at) / 10, (swell.at + swell.for - w.time) / 10);
+      const speed = Math.hypot(swell.wx, swell.wy) || 1, ang = Math.atan2(swell.wy, swell.wx) + Math.PI / 2;
+      const gap = Math.max(CREST_GAP, 45 / cam.zoom);
+      const x0 = Math.floor((cam.x - this.canvas.width / 2 / cam.zoom) / gap), y0 = Math.floor((cam.y - this.canvas.height / 2 / cam.zoom) / gap);
+      const nx = Math.ceil(this.canvas.width / cam.zoom / gap) + 2, ny = Math.ceil(this.canvas.height / cam.zoom / gap) + 2;
+      let drawn = 0;
+      for (let j = 0; j < ny && drawn < CRESTS; j++) for (let i = 0; i < nx && drawn < CRESTS; i++) {
+        const gx = x0 + i, gy = y0 + j, h = Math.abs(Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453) % 1;
+        const phase = (time * 0.35 + h) % 1;
+        const x = (gx + h) * gap + (swell.wx / speed) * phase * 40, y = (gy + (h * 7) % 1) * gap + (swell.wy / speed) * phase * 40;
+        if (!w.terrain.isWater(x, y) || !w.terrain.isWater(x + 30, y) || !w.terrain.isWater(x - 30, y)) continue;
+        push(x, y, gap * 0.45, gap * 0.45, ang, this.atlas.swellCell, white, 2, 0, 0.55 * fade * Math.sin(phase * Math.PI));
+        drawn++;
+      }
+    }
+    if (w.ship.length <= 1) return;
+    // Wrecks first, so that ships under way pass over them.
+    for (const wrecks of [true, false]) for (let i = 0; i < w.n; i++) {
+      const st = w.state[i];
+      if (wrecks !== (st === State.Drowned)) continue;
+      const def = w.typeList[w.type[i]].ship;
+      if (!def || st === State.Fled || st === State.Waiting || st === State.Dead || !vis(w.x[i], w.y[i])) continue;
+      const x = w.x[i], y = w.y[i], a = w.facing[i];
+      // Never smaller than a few pixels, so the fleets read from far out.
+      const size = Math.max(def.art, 15 / cam.zoom);
+      const o = i * SHIP_FIELDS, oars = w.ship[o];
+      if (st === State.Drowned) {
+        // Holed, she founders until only her timbers are awash.
+        const t = Math.min(1, w.ship[o + 1] / 8);
+        push(x, y, size, size, a, this.atlas.oarCells[2], white, 2, 0, 0.9 - 0.4 * t);
+        push(x, y, size * (1 - 0.06 * t), size * (1 - 0.06 * t), a + t * 0.2 * (i % 2 ? 1 : -1), cellOf[w.type[i]], tints[w.faction[i]], 1, 0, 1 - 0.6 * t);
+        continue;
+      }
+      const speed = Math.hypot(w.vx[i], w.vy[i]);
+      if (speed > 1.2 && st !== State.Surrendered) push(x, y, size, size, a, this.atlas.wakeCell, white, 2, 0, Math.min(0.85, (speed - 1) / 3.5));
+      if (st === State.Surrendered) {
+        // A prize: oars gone still, hull and banner in the captor's colour.
+        const by = w.ship[o + 2] - 1;
+        push(x, y, size, size, a, cellOf[w.type[i]], tints[by >= 0 ? by : w.faction[i]], 5, w.hitFlash[i], 0.72);
+        continue;
+      }
+      if (oars < 0.6) push(x, y, size, size, a, this.atlas.oarCells[2], white, 2, 0, 1);
+      else {
+        const stroke = speed > 0.3 && Math.floor(time * (1 + speed * 0.3) + i * 0.13) % 2 ? 1 : 0;
+        push(x, y, size, size, a, this.atlas.oarCells[stroke], white, 2, 0, 1);
+      }
+      push(x, y, size, size, a, cellOf[w.type[i]], tints[w.faction[i]], 5, w.hitFlash[i], 1);
+    }
+    const sw = w.swim;
+    for (let k = 0; k < sw.length / SWIM_FIELDS; k++) {
+      const o = k * SWIM_FIELDS;
+      if (sw[o + 2] < 0 || !vis(sw[o], sw[o + 1])) continue;
+      const bob = 1 + 0.15 * Math.sin(time * 6 + k);
+      const size = Math.max(6, 5 / cam.zoom) * bob;
+      // The last seconds of a man who can't swim: he goes under.
+      push(sw[o], sw[o + 1], size, size, k * 2.4, this.atlas.swimmerCell, white, 2, 0, Math.min(1, (sw[o + 4] - sw[o + 2]) / 4));
+    }
   }
 
   private target(): GPUTexture {

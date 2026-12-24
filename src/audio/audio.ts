@@ -14,7 +14,7 @@ export const SOUND_NAMES = [
   'clash', 'block', 'bow', 'crossbow', 'sling', 'javelin', 'arrow-hit', 'arrow-shield', 'arrow-miss',
   'death', 'shout', 'war-cry', 'horn', 'trumpet', 'hoof', 'step', 'ice-crack', 'splash',
   'battle-din', 'march-rumble', 'ambience-sea', 'ambience-wind', 'ambience-ice',
-  'rifle', 'cannon', 'shell-burst',
+  'rifle', 'cannon', 'shell-burst', 'ram',
 ] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
 
@@ -319,6 +319,17 @@ export class BattleAudio {
     this.tone(g, t, 0.35, 'sine', 95, 40, 0.6);
   }
 
+  /** A bronze beak going into a hull: a heavy wooden crunch, splintering and water. */
+  ram(pan: number, gain: number) {
+    if (this.sample('ram', pan, gain)) return;
+    const g = this.out(pan, gain, 1.4); if (!g) return;
+    const t = this.ctx!.currentTime;
+    this.tone(g, t, 0.45, 'sine', 80 + Math.random() * 30, 38, 1.0);
+    this.burst(g, t, 0.12, 'bandpass', 700, 1.2, 0.9);
+    for (let k = 0; k < 5; k++) this.burst(g, t + 0.05 + Math.random() * 0.45, 0.03, 'bandpass', 1400 + Math.random() * 1800, 5, 0.5);
+    this.burst(g, t + 0.1, 0.9, 'lowpass', 900, 0.7, 0.35, 200);
+  }
+
   impact(kind: Ev, pan: number, gain: number) {
     if (this.sample(kind === Ev.ArrowShield ? 'arrow-shield' : kind === Ev.ArrowFlesh ? 'arrow-hit' : 'arrow-miss', pan, gain)) return;
     const g = this.out(pan, gain, 0.15); if (!g) return;
@@ -454,6 +465,7 @@ export class BattleAudio {
           // Gunfire carries much further than the clash of blades.
           case Ev.Rifle: this.rifle(pan, 0.4 * Math.max(0.35, near) * crowd / play); break;
           case Ev.Cannon: this.cannon(pan, 0.6 * Math.max(0.5, near)); break;
+          case Ev.Ram: this.ram(pan, 0.6 * Math.max(0.3, near)); break;
           case Ev.Shell: this.shellBurst(pan, 0.5 * Math.max(0.4, near)); break;
         }
       }

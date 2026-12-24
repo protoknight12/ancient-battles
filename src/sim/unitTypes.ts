@@ -159,6 +159,19 @@ export const UNIT_TYPES: Record<string, UnitType> = Object.fromEntries([
   t({ id: 'circassian', name: 'Circassian Irregular Horse', weapon: 'sabre', mount: 'horse', radius: 0.9, mass: 4, armour: 0,
       meleeDamage: 14, chargeBonus: 2.0, hp: 130, speed: 5.5, discipline: 0.45, weight: 500 }),
 
+  // Warships (480 BC). One circle is one trireme with about 200 men. Greek hulls were heavier and carried few,
+  // well-armoured marines (10 hoplites and 4 archers, Plutarch Them. 14); the King's ships were higher, lighter and
+  // carried some 30 extra fighting men each (Herodotus 7.184).
+  ...([
+    ['greek-trireme', 'Greek trireme', 130, 0.85, { length: 37, beam: 5.5, art: 42, cruise: 3.4, sprint: 5.2, turn: 0.3,
+      ramPower: 1.2, backs: 0.85, marines: 14, fight: 7, volley: 1 }],
+    ['phoenician-trireme', 'Phoenician trireme', 85, 0.3, { length: 37, beam: 5.5, art: 42, cruise: 3.6, sprint: 5.4, turn: 0.3,
+      ramPower: 0.8, backs: 0.65, marines: 34, fight: 0.75, volley: 2, tall: true }],
+    ['ionian-trireme', 'Trireme of the King (Ionia, Cilicia, Cyprus)', 85, 0.2, { length: 37, beam: 5.5, art: 42, cruise: 3.4, sprint: 5.1, turn: 0.28,
+      ramPower: 0.75, backs: 0.6, marines: 34, fight: 0.65, volley: 2, tall: true }],
+  ] as const).map(([id, name, hp, discipline, ship]) =>
+    t({ id, name, weapon: 'none', crewServed: true, radius: 2.75, mass: 40, hp, discipline, meleeDamage: 0, speed: ship.cruise, weight: 3000, ship })),
+
   // Structures and siege machines. One circle is one structure or machine with its crew. `fortified` is the share of
   // damage taken from [arrows and bullets, melee]; see World.machine and World.structureFactor.
   ...([

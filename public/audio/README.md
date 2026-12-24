@@ -31,6 +31,7 @@ recording in this folder and list it in `sounds.json` under the sound's name, th
 | `rifle` | A rifle shot (1885) | sharp crack, under 0.4 s |
 | `cannon` | A field gun fires | deep boom |
 | `shell-burst` | A shell bursts | |
+| `ram` | A warship's ram strikes a hull | wood crunching |
 | `death` | A soldier falls | short grunts and cries |
 | `shout` | Random shouts from men in the melee | |
 | `war-cry` | A regiment charges | a crowd roaring |

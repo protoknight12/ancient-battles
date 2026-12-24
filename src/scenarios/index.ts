@@ -6,10 +6,12 @@ import { campaign1885 } from './campaign1885';
 import { desertSabre } from './desertsabre';
 import { osowiec } from './osowiec';
 import { shipka } from './shipka';
+import { salamis } from './salamis';
 
 export const SCENARIOS: { id: string; title: string; make: () => Promise<Scenario> }[] = [
   { id: 'thermopylae-1', title: 'Thermopylae (480 BC): the first two days', make: thermopylaeDay1 },
   { id: 'thermopylae-3', title: 'Thermopylae (480 BC): the last stand', make: thermopylaeDay3 },
+  { id: 'salamis', title: 'Salamis (480 BC): the battle in the straits', make: salamis },
   { id: 'ice', title: 'Battle on the Ice (1242)', make: battleOnTheIce },
   { id: 'ice-legend', title: 'Battle on the Ice (1242): the legend', make: battleOnTheIceLegend },
   { id: 'campaign1885', title: 'Serbo-Bulgarian War (1885): the campaign', make: campaign1885 },

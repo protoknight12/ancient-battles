@@ -66,6 +66,19 @@ export interface UnitType {
   minRange?: number;
   /** Siege machines: throws boulders or bolts, batters walls, or bridges them. */
   siege?: 'boulder' | 'bolt' | 'ram' | 'tower';
+  /** A warship: one circle is one ship with its crew (sim/naval.ts). `hp` is the strength of the hull. */
+  ship?: {
+    /** Hull size in metres, and the size of the square its art covers. */
+    length: number; beam: number; art: number;
+    /** Rowing and ramming speed (m/s) and turning rate (rad/s). */
+    cruise: number; sprint: number; turn: number;
+    /** Damage of her ram (multiplier), and the chance she backs off after striking instead of staying locked. */
+    ramPower: number; backs: number;
+    /** Fighting men on deck, how good they are, and arrows per volley. */
+    marines: number; fight: number; volley: number;
+    /** High-sided: suffers in a swell. */
+    tall?: boolean;
+  };
   /** Heavy units can break thin ice (see scenario.iceStrength). */
   weight: number;
 }
@@ -288,7 +301,18 @@ export interface ArmyDef {
   commander?: string;
 }
 
+/** The sea side of a battle with ships. Sides are indexed as in FactionDef.side. */
+export interface NavalDef {
+  /** A sea breeze that raises a swell from `at` for `for` seconds, pushing tall ships at (wx, wy) m/s. */
+  swell?: { at: number; for: number; wx: number; wy: number; text?: string };
+  /** The way a beaten squadron of each side runs for the open sea. */
+  flee?: { x: number; y: number }[][];
+  /** Where each side's swimmers make for, and how fast (those of a side that can't swim barely move). */
+  shore?: { x: number; y: number; speed: number }[];
+}
+
 export interface Scenario {
+  naval?: NavalDef;
   /** A drifting poison gas cloud. */
   gas?: GasCloud;
   id: string;

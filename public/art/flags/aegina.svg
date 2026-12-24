@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Aegina: the turtle of her silver staters, among the first coins of Greece. -->
+  <rect x="3" y="3" width="144" height="94" rx="3" fill="#1f6f68" stroke="#2a1f17" stroke-width="5"/>
+  <g fill="#e9e1c6" stroke="#2a1f17" stroke-width="4" stroke-linejoin="round">
+    <ellipse cx="50" cy="32" rx="11" ry="7" transform="rotate(-35 50 32)"/><ellipse cx="100" cy="32" rx="11" ry="7" transform="rotate(35 100 32)"/>
+    <ellipse cx="52" cy="72" rx="9" ry="6" transform="rotate(35 52 72)"/><ellipse cx="98" cy="72" rx="9" ry="6" transform="rotate(-35 98 72)"/>
+    <circle cx="75" cy="19" r="9"/><ellipse cx="75" cy="54" rx="24" ry="30" fill="#c9b36a"/>
+    <path d="M75 26V82M56 42L94 42M56 66L94 66" fill="none" stroke-width="3"/>
+  </g>
+</svg>

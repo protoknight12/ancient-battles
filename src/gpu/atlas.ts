@@ -39,6 +39,11 @@ export interface Atlas {
   trenchCell: number;
   wireCell: number;
   gasCell: number;
+  /** Ships: two frames of the oar stroke, snapped oars, the wake, a man in the water and a wave crest. */
+  oarCells: [number, number, number];
+  wakeCell: number;
+  swimmerCell: number;
+  swellCell: number;
   /** Fortification tiles (public/art/works). */
   workCells: Record<'wall' | 'palisade' | 'gate' | 'rubble' | 'bridge' | 'sandbags', number>;
 }
@@ -98,7 +103,7 @@ function fallbackUnit(c: CanvasRenderingContext2D) {
 
 export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Promise<Atlas> {
   const flags = [...new Map(factions.map((f) => [flagKey(f), f])).values()];
-  const total = types.length + types.filter((t) => t.turret).length + flags.length + 22;
+  const total = types.length + types.filter((t) => t.turret).length + flags.length + 28;
   const rows = Math.ceil(total / COLS);
   const mk = () => {
     const cv = document.createElement('canvas');
@@ -168,6 +173,10 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
   jobs.push(drawSvgCell(bulletCell, 'units/bullet.svg'), drawSvgCell(shellCell, 'units/shell.svg'), drawSvgCell(smokeCell, 'units/smoke.svg'));
   const wireCell = cell++, gasCell = cell++;
   jobs.push(drawSvgCell(wireCell, 'units/wire.svg'), drawSvgCell(gasCell, 'units/gas.svg'));
+  const oarCells: [number, number, number] = [cell++, cell++, cell++];
+  const wakeCell = cell++, swimmerCell = cell++, swellCell = cell++;
+  jobs.push(drawSvgCell(oarCells[0], 'units/oars-1.svg'), drawSvgCell(oarCells[1], 'units/oars-2.svg'), drawSvgCell(oarCells[2], 'units/oars-broken.svg'));
+  jobs.push(drawSvgCell(wakeCell, 'units/wake.svg'), drawSvgCell(swimmerCell, 'units/swimmer.svg'), drawSvgCell(swellCell, 'units/swell.svg'));
   const workCells = {} as Atlas['workCells'];
   for (const name of ['wall', 'palisade', 'gate', 'rubble', 'bridge', 'sandbags'] as const) {
     workCells[name] = cell++;
@@ -198,7 +207,7 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
   for (let i = 0; i < d.length; i += 4) { const a = d[i]; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a; }
   mask.getContext('2d')!.putImageData(id, 0, 0);
 
-  return { color, mask, cols: COLS, rows, unitCell, turretCell, muzzleCell, tankShellCell, bombCell, rocketCell, tracerCell, flagCell, arrowCell, javelinCell, stoneCell, wallCell, bulletCell, shellCell, smokeCell, blastCell, trenchCell, wireCell, gasCell, workCells };
+  return { color, mask, cols: COLS, rows, unitCell, turretCell, muzzleCell, tankShellCell, bombCell, rocketCell, tracerCell, flagCell, arrowCell, javelinCell, stoneCell, wallCell, bulletCell, shellCell, smokeCell, blastCell, trenchCell, wireCell, gasCell, workCells, oarCells, wakeCell, swimmerCell, swellCell };
 }
 
 export function flagKey(f: FactionDef) {

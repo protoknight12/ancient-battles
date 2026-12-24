@@ -230,7 +230,7 @@ function updateHud() {
       for (const st of stats) if (st.faction.side === side) { men += st.men; alive += st.menAlive; }
       head.classList.add('total');
       const count = document.createElement('span'); count.className = 'count';
-      count.textContent = `${alive.toLocaleString()} / ${men.toLocaleString()}`;
+      count.textContent = `${alive.toLocaleString()} / ${men.toLocaleString()}${scenario.naval ? ' ships' : ''}`;
       head.appendChild(count);
       continue;
     }

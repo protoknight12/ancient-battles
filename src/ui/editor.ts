@@ -357,8 +357,9 @@ export class Editor {
   }
 
   private addRegiment(x: number, y: number) {
-    if (!this.terrain.walkable(x, y)) { this.say('Soldiers can\'t stand there (deep water or a cliff).'); return; }
     const { unitType, men } = this.unit;
+    const ship = !!UNIT_TYPES[unitType].ship;
+    if (ship ? this.terrain.depth(x, y) <= 1 : !this.terrain.walkable(x, y)) { this.say(ship ? 'A ship needs water to float in.' : 'Soldiers can\'t stand there (deep water or a cliff).'); return; }
     const side = this.doc.factions[this.faction].side;
     const n = isGun(unitType) ? men : Math.max(1, Math.round(men / this.doc.per));
     this.doc.regiments.push({
@@ -608,7 +609,7 @@ export class Editor {
     const d = this.doc, sel = d.regiments[this.selReg];
     const units = Object.values(UNIT_TYPES).map((u) => [u.id, u.name] as [string, string]);
     const factions = d.factions.map((f, i) => [i, f.name] as [number, string]);
-    const men = (type: string) => (UNIT_TYPES[type].static || UNIT_TYPES[type].siege ? 'How many' : isGun(type) ? 'Guns' : 'Men');
+    const men = (type: string) => (UNIT_TYPES[type].static || UNIT_TYPES[type].siege ? 'How many' : UNIT_TYPES[type].ship ? 'Ships' : isGun(type) ? 'Guns' : 'Men');
     const number = (v: number, min: number, max: number, set: (n: number) => void) =>
       input('number', v, (s) => { set(Math.round(Math.min(max, Math.max(min, +s || min)))); this.commit(); }, { min: String(min), max: String(max) });
     if (!sel) {

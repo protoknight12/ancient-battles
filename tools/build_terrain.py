@@ -5,6 +5,7 @@ Usage:  python tools/build_terrain.py <folder with the .tif tiles>
 
 Tiles (free, no account): https://copernicus-dem-30m.s3.amazonaws.com/
   Copernicus_DSM_COG_10_N38_00_E022_00_DEM.tif  (Thermopylae)
+  Copernicus_DSM_COG_10_N37_00_E023_00_DEM.tif  (Salamis)
   Copernicus_DSM_COG_10_N58_00_E027_00_DEM.tif  (Lake Peipus / Lake Teploe)
   Copernicus_DSM_COG_10_N53_00_E022_00_DEM.tif  (Osowiec)
   Copernicus_DSM_COG_10_N42_00_E022_00_DEM.tif and ..._N42_00_E023_00_DEM.tif  (Slivnitsa)
@@ -191,7 +192,27 @@ def shipka(folder, out_dir):
     h = ndimage.gaussian_filter(h, 0.6)
     save(out_dir, "shipka", h, w, ht, -100.0, {"box": box})
 
-MAPS = {"shipka": shipka, "osowiec": osowiec, "desertsabre": desertsabre, "thermopylae": thermopylae, "peipus": peipus, "slivnitsa": slivnitsa, "campaign1885": campaign1885}
+def salamis(folder, out_dir):
+    """The straits of Salamis, September 480 BC: Salamis island (west), Mount Aigaleos (north-east), Psyttaleia.
+    8 m cells, about 8.8 x 5.5 km. The quays and breakwaters of the modern port of Piraeus (thinner than about
+    70 m) are taken back out of the water, and the sea is given a shelving bed, deep enough for ships."""
+    tile = load_tile(folder, 37, 23)
+    box = dict(lat0=37.925, lat1=37.975, lon0=23.505, lon1=23.605)
+    h, w, ht = resample(tile, 37, 23, **box, cell=8.0)
+    land = h > 0.6
+    # Modern piers: thin fingers of land in the north-eastern harbour.
+    opened = ndimage.binary_opening(land, structure=np.ones((9, 9)))
+    north = np.zeros_like(land)
+    north[: int(h.shape[0] * 0.42), int(h.shape[1] * 0.5):] = True
+    land = np.where(north, opened, land)
+    sea = ~land
+    dist = ndimage.distance_transform_edt(sea) * 8.0
+    h += detail(h.shape, 5, 0.8) * land
+    h = np.where(sea, -np.minimum(3.0 + dist * 0.35, 22.0), np.maximum(h, 0.6))
+    h = ndimage.gaussian_filter(h, 0.6)
+    save(out_dir, "salamis", h, w, ht, 0.0, {"box": box})
+
+MAPS = {"salamis": salamis, "shipka": shipka, "osowiec": osowiec, "desertsabre": desertsabre, "thermopylae": thermopylae, "peipus": peipus, "slivnitsa": slivnitsa, "campaign1885": campaign1885}
 
 if __name__ == "__main__":
     folder = sys.argv[1] if len(sys.argv) > 1 else "."
