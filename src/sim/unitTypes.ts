@@ -66,6 +66,18 @@ export const UNIT_TYPES: Record<string, UnitType> = Object.fromEntries([
   t({ id: 'swordsman', name: 'Swordsman', weapon: 'sword', shield: 'round', armour: 0.25, shieldBlock: 0.25,
       meleeDamage: 14, hp: 110, speed: 1.7, discipline: 0.6 }),
 
+  // Jerusalem, 1099.
+  t({ id: 'crusader-knight', name: 'Knight on foot', weapon: 'sword', shield: 'kite', armour: 0.55, shieldBlock: 0.35,
+      meleeDamage: 20, meleeReach: 1.4, hp: 150, mass: 1.5, speed: 1.4, discipline: 0.9, weight: 115 }),
+  t({ id: 'crusader-foot', name: 'Crusader footman', weapon: 'spear', shield: 'kite', armour: 0.25, shieldBlock: 0.3,
+      meleeDamage: 13, meleeReach: 1.9, hp: 105, speed: 1.6, discipline: 0.7, weight: 95 }),
+  t({ id: 'fatimid-infantry', name: 'Fatimid spearman', weapon: 'spear', shield: 'round', armour: 0.2, shieldBlock: 0.3,
+      meleeDamage: 12, meleeReach: 1.9, hp: 100, speed: 1.6, discipline: 0.65, weight: 90 }),
+  t({ id: 'fatimid-archer', name: 'Fatimid archer', weapon: 'bow', armour: 0.1, meleeDamage: 8, hp: 85, speed: 1.7, discipline: 0.55,
+      ranged: { range: 150, damage: 14, cooldown: 4, spread: 8, ammo: 30 } }),
+  t({ id: 'fatimid-cavalry', name: 'Egyptian horseman', weapon: 'lance', shield: 'round', mount: 'horse', radius: 0.95, mass: 5,
+      armour: 0.35, shieldBlock: 0.25, meleeDamage: 18, meleeReach: 2.4, chargeBonus: 2.6, hp: 180, speed: 5.5, discipline: 0.8, weight: 600 }),
+
   // 1885: breech-loading rifles with bayonets, field guns. Ranges are effective combat ranges in metres;
   // spreads are tuned so that a firefight at a few hundred metres takes minutes, not seconds.
   t({ id: 'bulgarian-infantry', name: 'Bulgarian Infantry (Berdan II)', weapon: 'rifle', armour: 0, meleeDamage: 10, meleeReach: 1.9,
