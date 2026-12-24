@@ -84,6 +84,7 @@ class RemoteWorld implements WorldView {
       });
     });
     if (s.ice) { this.terrain.ice.set(s.ice); this.terrain.iceDirty = true; }
+    if (s.works) this.terrain.works.state.set(s.works);
     return old;
   }
 }

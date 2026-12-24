@@ -36,6 +36,7 @@ Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm in
 | `src/sim/damage.ts` | What a hit does: the missile table and vehicle armour penetration. See "Damage". |
 | `src/sim/terrain.ts` | Heights, slopes (`maxSlope`), water, fords, breakable ice, walls, trenches (`inTrench`), A* path finding on a grid of 8 m or coarser on big maps (`navCell`). |
 | `src/sim/view.ts`, `protocol.ts`, `simWorker.ts`, `remote.ts` | The simulation runs in a Web Worker. `WorldView` is what the renderer, audio and UI read; `WorkerSim` (worker, default) and `LocalSim` (main thread, `?noworker`) both implement `Sim`. See "Performance". |
+| `src/sim/works.ts` | Breakable walls, palisades and gates. |
 | `src/scenarios/scale.ts` | `withMenPerCircle` re-draws a battle at fewer men per circle, and `DETAIL` lists the validated levels and default per battle. |
 | `src/sim/world.ts` | The battle, at a fixed 30 steps per second. Regiment AI (orders, formations, reserves relieving spent regiments, morale, rout and rally, scripted orders), soldier AI (melee, missiles, shields, rear attacks), ice breaking, victory. Events (`Ev`) go to the audio. |
 | `src/gpu/renderer.ts`, `shaders.ts` | WebGPU terrain and instanced sprites. `?offscreen` is a dev-only mode for headless screenshots. |
@@ -117,10 +118,16 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Fast moves:** `OrderChange.speed` (m/s before `speedFactor`) for railway moves and forced marches.
 
 ## Battle creator
-- **✎ Create** in the top bar. Tabs: Map (name, description, YouTube music, size, men per circle, march speed, save/open files), Terrain (raise, lower, set height, smooth, random hills; below 0 m is water), Factions (colour, flag, side), Units (place, drag, edit, commander name), Regions (provinces and region names).
+- **✎ Create** in the top bar. Tabs: Map (name, description, YouTube music, size, men per circle, march speed, save/open files), Terrain (raise, lower, set height, smooth, random hills; below 0 m is water), Factions (colour, flag, side), Units (place, drag, edit, commander name), Build (stone wall, palisade, gate, sandbags, trench, wire, ready-made fort), Regions (provinces and region names). Structures and siege machines are placed in the Units tab.
 - A custom battle is a `BattleDoc`; `toScenario` turns it into a normal `Scenario`, so the simulation and renderer treat it like a premade one. The worker is sent the document itself.
 - Saved in localStorage (`abd:custom`) on every change. Shared as a `#b=<code>` link (gzip + base64url) or a `.battle` file. Codes are untrusted: everything goes through `check` in `custom.ts`. **A new field must be added there too**, or it is dropped on load.
-- Not in the creator yet: trenches, walls, wire, ice, timed orders and waypoints, captions, time limits, real-world terrain.
+- Not in the creator yet: ice, timed orders and waypoints, captions, time limits, real-world terrain.
+
+## Structures and siege machines
+- **Lines** (`TerrainDef.works`, `sim/works.ts`): stone wall, palisade, gate. Cut into pieces of at most 16 m with their own hit points; a fallen piece opens a way (nav grid is rebuilt). Men can't walk or strike through a standing piece, and are hard to hit close behind one. Infantry that find no way to the enemy hack at the piece in the way: quick on gates and palisades, very slow on stone. `TerrainDef.sandbags` is cover like a trench. The older `terrain.walls` stay indestructible.
+- **Units** (`static`, `siege`, `fortified`, `arc`, `minRange` on `UnitType`): bunker, MG bunker, MG nest, archer tower, trebuchet, catapult, ballista, battering ram, siege tower. One circle is one structure or machine (`crewServed`). Their AI is `World.machine` (aim and fire) and `World.siegeMove` (rams go for the gate, towers bridge the wall after 6 s, stone throwers aim at a wall in the way first).
+- **Damage** (`World.structureHit`): `fortified` is [arrows and bullets, melee]. Small arms rarely do anything; a few shells, bombs or boulders wreck a structure.
+- Not done: no premade battle uses them yet, no ladders, no fire, gates can't be opened by their defenders, and a breach made by a siege tower counts for both sides.
 
 ## Swapping assets
 
@@ -128,6 +135,7 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Missiles and smoke:** `public/art/units/bullet.svg`, `shell.svg`, `smoke.svg` (plus the older arrow, javelin and stone).
 - **Flags:** `public/art/flags/<name>.svg`, any proportions. For a picture, use `<name>.png` and set the faction's `flag: '<name>.png'`. `flagTint: true` replaces the colour `#7d1f5a` with the faction colour.
 - **Sounds:** files in `public/audio/`, listed in `sounds.json` by sound name, with optional `volume`. Names are listed in `public/audio/README.md`.
+- **Walls:** `public/art/works/{wall,palisade,gate,rubble,bridge,sandbags}.svg`, viewBox `0 0 64 64`, stretched along the line (x along, y across).
 - **Music:** a YouTube link in the top bar, or `public/music/<file>.mp3` as named by the scenario's `music`.
 
 ## Battles
@@ -151,6 +159,10 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-24: Structures and siege machines
+- Boyan: add bunkers, bunker machine guns, siege machines, trebuchets, forts and so on. See "Structures and siege machines". All are placeable in the battle creator (Units and Build tabs) and saved in share links.
+- The nine premade battles run headless with results identical to before this change.
 
 ### 2026-12-24: Realistic damage
 - Boyan: soldiers took 10-30 arrows without dying, and tanks took hundreds of bullets and bombs. New model, see "Damage" (`src/sim/damage.ts`). Before, a hoplite took about 70 arrows from the front and an M1A1 about 240 bombs; now two hits that get through put anyone down, and a tank is either penetrated or untouched.

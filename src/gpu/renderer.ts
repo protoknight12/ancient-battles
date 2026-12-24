@@ -10,6 +10,9 @@ const FLOATS_PER_INST = 12;
 const GAS_COLS = 7, GAS_ROWS = 40;
 /** Length in metres of one tile of barbed wire. */
 const WIRE_PIECE = 4;
+/** Length in metres of one tile of wall or sandbags, and how thick each kind is drawn. */
+const WORK_TILE = 4;
+const WORK_THICK = { wall: 3.6, palisade: 2.4, gate: 3, rubble: 5, bridge: 7, sandbags: 2.4 };
 
 export interface Camera { x: number; y: number; zoom: number }
 
@@ -217,7 +220,11 @@ export class Renderer {
     // Build instances: fallen first, then walls, living units, projectiles, flags.
     const walls = t.walls ?? [];
     const trenches = t.trenches ?? [];
-    const total = w.n * 4 + walls.length + trenches.length + (t.wire ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / WIRE_PIECE), 0) + (w.scenario.gas ? GAS_COLS * GAS_ROWS : 0) + w.pCount * 2 + MAX_PUFFS + w.regiments.length + 8;
+    const sandbags = t.sandbags ?? [];
+    const tiles = (x1: number, y1: number, x2: number, y2: number) => Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / WORK_TILE));
+    const workTiles = w.terrain.works.pieces.reduce((n, p) => n + tiles(p.x1, p.y1, p.x2, p.y2) + 1, 0)
+      + sandbags.reduce((n, [x1, y1, x2, y2]) => n + tiles(x1, y1, x2, y2), 0);
+    const total = workTiles + w.n * 4 + walls.length + trenches.length + (t.wire ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / WIRE_PIECE), 0) + (w.scenario.gas ? GAS_COLS * GAS_ROWS : 0) + w.pCount * 2 + MAX_PUFFS + w.regiments.length + 8;
     // Maps drawn at a reduced scale can draw the soldiers bigger so they stay visible.
     const S = CELL_M * (w.scenario.spriteScale ?? 1);
     this.ensureInst(total);
@@ -257,6 +264,21 @@ export class Renderer {
       const [x1, y1, x2, y2] = wl;
       push((x1 + x2) / 2, (y1 + y2) / 2, Math.hypot(x2 - x1, y2 - y1), 1.6, Math.atan2(y2 - y1, x2 - x1), this.atlas.wallCell, [1, 1, 1], 4, 0, 1);
     }
+    // Sandbags and fortifications, tiled along their lines.
+    const run = (x1: number, y1: number, x2: number, y2: number, kind: keyof typeof WORK_THICK) => {
+      const n = tiles(x1, y1, x2, y2), len = Math.hypot(x2 - x1, y2 - y1) / n, ang = Math.atan2(y2 - y1, x2 - x1);
+      for (let i = 0; i < n; i++) {
+        const f = (i + 0.5) / n, x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f;
+        if (vis(x, y)) push(x, y, len * 1.04, Math.max(WORK_THICK[kind], 3 / cam.zoom), ang, this.atlas.workCells[kind], [1, 1, 1], 4, 0, 1);
+      }
+    };
+    for (const [x1, y1, x2, y2] of sandbags) run(x1, y1, x2, y2, 'sandbags');
+    w.terrain.works.pieces.forEach((p, i) => {
+      const state = w.terrain.works.state[i];
+      run(p.x1, p.y1, p.x2, p.y2, state === 1 ? 'rubble' : p.kind);
+      const x = (p.x1 + p.x2) / 2, y = (p.y1 + p.y2) / 2;
+      if (state === 2) push(x, y, 5, WORK_THICK.bridge, Math.atan2(p.y2 - p.y1, p.x2 - p.x1), this.atlas.workCells.bridge, [1, 1, 1], 4, 0, 1);
+    });
     for (let i = 0; i < w.n; i++) {
       const st = w.state[i];
       if ((st !== State.Active && st !== State.Routing && st !== State.Surrendered) || !vis(w.x[i], w.y[i]) || w.typeList[w.type[i]].flies) continue;
@@ -294,6 +316,19 @@ export class Renderer {
         // Bullets fly flat and fast: a short bright streak, stretched so it reads when zoomed out.
         const ls = Math.max(S * 0.4, 6 / cam.zoom);
         push(x, y, ls, ls * 0.5, ang, this.atlas.bulletCell, [1, 1, 1], 2, 0, 0.9);
+        continue;
+      }
+      if (kind === PK.Boulder) {
+        // A thrown stone hangs high over its shadow.
+        const h = 4 * f * (1 - f) * Math.min(60, len * 0.3);
+        const ss = Math.max(CELL_M * 1.6, 14 / cam.zoom);
+        push(x, y, ss, ss, f * 9, this.atlas.stoneCell, [0, 0, 0], 1, 0, 0.25);
+        push(x, y - h * 0.5, ss * (1 + h * 0.012), ss * (1 + h * 0.012), f * 9, this.atlas.stoneCell, [1, 1, 1], 2, 0, 1);
+        continue;
+      }
+      if (kind === PK.Bolt) {
+        const ls = Math.max(CELL_M * 1.3, 16 / cam.zoom);
+        push(x, y, ls, ls, ang, this.atlas.javelinCell, [1, 1, 1], 2, 0, 1);
         continue;
       }
       if (kind === PK.Shell || kind === PK.Bomb || kind === PK.Rocket) {

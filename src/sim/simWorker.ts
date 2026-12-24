@@ -12,6 +12,7 @@ import { FORMS, ORDERS, REG_FIELDS, type FromWorker, type Snapshot, type ToWorke
 let world: World | null = null;
 let spare: ArrayBuffer[] = [];
 let lastIce: Uint8Array | null = null;
+let lastWorks = 0;
 
 /** A copy of `src` (its first `len` values) in a recycled buffer when one of the right size is free. */
 function copy<T extends Float32Array | Uint8Array | Int32Array | Float64Array>(src: T, len = src.length): T {
@@ -36,6 +37,8 @@ function snapshot(w: World, stepMs: number): { snap: Snapshot; transfer: ArrayBu
   const tr = w.terrain;
   let ice: Uint8Array | null = null;
   if (tr.def.frozen && (!lastIce || tr.ice.some((v, i) => v !== lastIce![i]))) { lastIce = tr.ice.slice(); ice = tr.ice.slice(); }
+  let works: Uint8Array | null = null;
+  if (tr.works.version !== lastWorks) { lastWorks = tr.works.version; works = tr.works.state.slice(); }
   const p = w.pCount;
   const snap: Snapshot = {
     time: w.time, winner: w.winner, winText: w.winText, stepMs,
@@ -44,7 +47,7 @@ function snapshot(w: World, stepMs: number): { snap: Snapshot; transfer: ArrayBu
     pCount: p, px0: copy(w.px0, p), py0: copy(w.py0, p), px1: copy(w.px1, p), py1: copy(w.py1, p), pt: copy(w.pt, p), pdur: copy(w.pdur, p), pkind: copy(w.pkind, p),
     puffX: copy(w.puffX), puffY: copy(w.puffY), puffAge: copy(w.puffAge), puffSize: copy(w.puffSize),
     evCount: w.evCount, evType: copy(w.evType, w.evCount), evX: copy(w.evX, w.evCount), evY: copy(w.evY, w.evCount),
-    messages: w.messages.splice(0), reg, ice,
+    messages: w.messages.splice(0), reg, ice, works,
   };
   w.evCount = 0;
   const transfer: ArrayBuffer[] = [];
@@ -61,6 +64,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const entry = SCENARIOS.find((s) => s.id === m.id) ?? SCENARIOS[0];
       const w = new World(withMenPerCircle(m.custom ? toScenario(m.custom) : await entry.make(), m.per), m.seed);
       world = w;
+      lastWorks = 0;
       const { snap, transfer } = snapshot(w, 0);
       post({ type: 'ready', n: w.n, typeList: w.typeList, factions: w.factions, regiments: w.regiments, type_: w.type.slice(), faction: w.faction.slice(), snap }, transfer);
     } else if (m.type === 'run' && world) {

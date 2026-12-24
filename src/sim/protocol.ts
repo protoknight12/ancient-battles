@@ -26,6 +26,8 @@ export interface Snapshot {
   reg: Float64Array;
   /** The ice grid, only when it changed. */
   ice: Uint8Array | null;
+  /** State of each piece of wall, only when one changed. */
+  works: Uint8Array | null;
 }
 
 export type FromWorker =

@@ -39,6 +39,8 @@ export interface Atlas {
   trenchCell: number;
   wireCell: number;
   gasCell: number;
+  /** Fortification tiles (public/art/works). */
+  workCells: Record<'wall' | 'palisade' | 'gate' | 'rubble' | 'bridge' | 'sandbags', number>;
 }
 
 const base = () => `${import.meta.env.BASE_URL}art/`;
@@ -96,7 +98,7 @@ function fallbackUnit(c: CanvasRenderingContext2D) {
 
 export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Promise<Atlas> {
   const flags = [...new Map(factions.map((f) => [flagKey(f), f])).values()];
-  const total = types.length + types.filter((t) => t.turret).length + flags.length + 16;
+  const total = types.length + types.filter((t) => t.turret).length + flags.length + 22;
   const rows = Math.ceil(total / COLS);
   const mk = () => {
     const cv = document.createElement('canvas');
@@ -166,6 +168,11 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
   jobs.push(drawSvgCell(bulletCell, 'units/bullet.svg'), drawSvgCell(shellCell, 'units/shell.svg'), drawSvgCell(smokeCell, 'units/smoke.svg'));
   const wireCell = cell++, gasCell = cell++;
   jobs.push(drawSvgCell(wireCell, 'units/wire.svg'), drawSvgCell(gasCell, 'units/gas.svg'));
+  const workCells = {} as Atlas['workCells'];
+  for (const name of ['wall', 'palisade', 'gate', 'rubble', 'bridge', 'sandbags'] as const) {
+    workCells[name] = cell++;
+    jobs.push(drawSvgCell(workCells[name], `works/${name}.svg`));
+  }
   {
     // Field trench: a dark ditch with a parapet of thrown-up earth on the enemy side (the top edge).
     const [x, y] = pos(trenchCell);
@@ -191,7 +198,7 @@ export async function buildAtlas(types: UnitType[], factions: FactionDef[]): Pro
   for (let i = 0; i < d.length; i += 4) { const a = d[i]; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a; }
   mask.getContext('2d')!.putImageData(id, 0, 0);
 
-  return { color, mask, cols: COLS, rows, unitCell, turretCell, muzzleCell, tankShellCell, bombCell, rocketCell, tracerCell, flagCell, arrowCell, javelinCell, stoneCell, wallCell, bulletCell, shellCell, smokeCell, blastCell, trenchCell, wireCell, gasCell };
+  return { color, mask, cols: COLS, rows, unitCell, turretCell, muzzleCell, tankShellCell, bombCell, rocketCell, tracerCell, flagCell, arrowCell, javelinCell, stoneCell, wallCell, bulletCell, shellCell, smokeCell, blastCell, trenchCell, wireCell, gasCell, workCells };
 }
 
 export function flagKey(f: FactionDef) {

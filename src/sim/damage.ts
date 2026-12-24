@@ -5,7 +5,7 @@
  */
 
 /** What struck. Melee blows carry the attacker's Weapon instead. */
-export type Missile = 'arrow' | 'javelin' | 'stone' | 'bullet' | 'shell' | 'tank-shell' | 'rocket' | 'air-gun' | 'bomb';
+export type Missile = 'arrow' | 'javelin' | 'stone' | 'bullet' | 'shell' | 'tank-shell' | 'rocket' | 'air-gun' | 'bomb' | 'boulder' | 'bolt';
 
 /**
  * Per missile: `hit` = chance that a round arriving at a man really strikes him (the rest pass between the ranks or
@@ -22,6 +22,8 @@ export const MISSILES: Record<Missile, { hit: number; down: number; shield: numb
   rocket: { hit: 0.3, down: 0.75, shield: 0, armour: 0.5 },
   'air-gun': { hit: 0.35, down: 0.85, shield: 0, armour: 0.3 },
   bomb: { hit: 0.45, down: 0.85, shield: 0, armour: 0.3 },
+  boulder: { hit: 0.7, down: 0.9, shield: 0, armour: 0.3 },
+  bolt: { hit: 0.6, down: 0.9, shield: 0.5, armour: 0.5 },
 };
 
 /** A wound that does not disable takes this share of a man's (or vehicle's) hit points: the second one finishes him. */
@@ -36,7 +38,7 @@ const AIR_PENETRATION: Partial<Record<Missile, number>> = { 'air-gun': 220, bomb
  * beats an M1A1 from the front, a T-55 practically never. Small arms never do.
  */
 export function penetrationChance(kind: Missile, power: number, armour: number, frontal: boolean): number {
-  if (kind === 'arrow' || kind === 'javelin' || kind === 'stone' || kind === 'bullet') return 0;
+  if (kind === 'arrow' || kind === 'javelin' || kind === 'stone' || kind === 'bullet' || kind === 'bolt') return 0;
   const air = AIR_PENETRATION[kind];
   const ratio = (air ?? power) / (250 * armour * armour + 1) * (air === undefined && !frontal ? 1.5 : 1);
   return Math.max(0, Math.min(0.9, (ratio - 0.4) / 1.1));
