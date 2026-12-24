@@ -1,4 +1,4 @@
-import type { CommanderDef, DivisionDef, FactionDef, OrderChange, ProvinceMapDef, RegimentDef, Scenario } from '../sim/types';
+import type { CommanderDef, DivisionDef, FactionDef, OrderChange, ProvinceMapDef, RegimentDef, Scenario, WorkDef } from '../sim/types';
 import { loadHeightmap, type HeightmapMeta } from './terrainData';
 
 /*
@@ -40,11 +40,11 @@ function sections(points: number[][], dx: number, part: number): number[][] {
 }
 
 /** An earth-and-concrete fort: a ring of walls open at the rear (east). */
-function fort(x: number, y: number, r: number): number[][] {
-  const out: number[][] = [];
+function fort(x: number, y: number, r: number): WorkDef[] {
+  const out: WorkDef[] = [];
   for (let i = 1; i < 9; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.05, b = ((i + 1) / 10) * Math.PI * 2 - 0.05;
-    out.push([x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(b) * r, y + Math.sin(b) * r]);
+    out.push({ kind: 'wall', x1: x + Math.cos(a) * r, y1: y + Math.sin(a) * r, x2: x + Math.cos(b) * r, y2: y + Math.sin(b) * r });
   }
   return out;
 }
@@ -190,7 +190,7 @@ export function buildOsowiec(meta: HeightmapMeta, elevation: Float32Array): Scen
     terrain: {
       width: meta.width, height: meta.height, cols: meta.cols, rows: meta.rows, elevation,
       seaLevel: meta.seaLevel, maxSlope: 0.7, trenches: TRENCHES, wire: WIRE,
-      walls: [...fort(6100, 3600, 230), ...fort(4600, 2650, 170)],
+      works: [...fort(6100, 3600, 230), ...fort(4600, 2650, 170)],
     },
     factions: FACTIONS,
     regiments,

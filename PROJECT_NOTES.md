@@ -143,7 +143,7 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Units** (`static`, `siege`, `fortified`, `arc`, `minRange` on `UnitType`): bunker, MG bunker, MG nest, archer tower, trebuchet, catapult, ballista, battering ram, siege tower. One circle is one structure or machine (`crewServed`). Their AI is `World.machine` (aim and fire) and `World.siegeMove` (rams go for the gate, towers bridge the wall after 6 s, stone throwers aim at a wall in the way first).
 - **Damage** (`World.structureHit`): `fortified` is [arrows and bullets, melee]. Small arms rarely do anything; a few shells, bombs or boulders wreck a structure.
 - A work can name the `side` that holds it (that side's stone throwers neither aim at it nor damage it) and its own `hp`.
-- Used by the `jerusalem` battle. Bunkers and machine-gun nests are not in any premade battle yet.
+- Used by the `jerusalem` battle, the Phocian wall at Thermopylae and the fort ramparts at Osowiec. Bunkers and machine-gun nests are not in any premade battle yet.
 - Not done: no ladders, no fire, gates can't be opened by their defenders, and a breach made by a siege tower counts for both sides.
 
 ## Swapping assets
@@ -179,9 +179,13 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 
 ## Changelog
 
+### 2026-12-24: Stone walls in older battles
+- The Phocian wall (both Thermopylae days) and the Osowiec fort ramparts are now `works` walls instead of the plain indestructible `walls`, so they are drawn as masonry and can be broken. Winners unchanged over two seeds; no piece fell.
+- Left as they were: Osowiec already has the trenches, wire and Maxims the sources mention, and they name no concrete bunkers on the Sosnenskaya position.
+
 ### 2026-12-24: Jerusalem 1099, the siege showcase
 - Boyan asked for battles that show the new siege machines and structures. New battle `jerusalem` (`src/scenarios/jerusalem.ts`): stone walls and gates, an outer wall, two siege towers and a small third one, a ram, mangonels on both sides and wall turrets. New units `crusader-knight`, `crusader-foot`, `fatimid-infantry`, `fatimid-archer`, `fatimid-cavalry`; flags `lorraine`, `toulouse`, `normandy-flanders`, `tancred`, `fatimid` (heraldry is later than 1099, so stand-ins). Terrain box `jerusalem` in `build_terrain.py` (the surface model is smoothed to lose the modern city).
-- `WorkDef` gained `side` and `hp` (see Structures). No other battle uses works, so their behaviour is unchanged. The battle creator does not set either yet.
+- `WorkDef` gained `side` and `hp` (see Structures). No other battle used works at the time, so their behaviour was unchanged. The battle creator does not set either yet.
 - History: worldhistory.org article 1254 and the Wikiwand article on the 1099 massacre; numbers and positions as in the battle's `notes`.
 
 ### 2026-12-24: Salamis and naval combat
