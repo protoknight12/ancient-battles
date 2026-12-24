@@ -19,6 +19,7 @@ Then open the address it prints (usually http://localhost:5173).
 | --- | --- |
 | Thermopylae: the first two days (480 BC) | The Greeks hold the narrows in front of the Phocian wall, taking turns in the line. The Medes and Cissians are beaten back, then the Immortals. The Spartans feign flight (Herodotus 7.211). |
 | Thermopylae: the last stand | Leonidas advances into the wider pass, falls back to the hillock when the Immortals appear behind him, the Thebans surrender and the rest die under the arrows. |
+| Salamis (480 BC) | The Greek fleet draws Xerxes' far larger one into the straits and rams it. Triremes row, ram, shear oars, board and founder. |
 | Battle on the Ice (1242) | The crusader wedge crosses frozen Lake Peipus, strikes the Novgorod foot, and is surrounded by the Rus cavalry on both flanks. |
 | Battle on the Ice: the legend | The same battle as told in later chronicles and Eisenstein's film: the ice gives way under the fleeing armoured knights. |
 

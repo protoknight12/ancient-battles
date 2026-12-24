@@ -21,6 +21,8 @@ export interface WorldView {
   readonly facing: Float32Array;
   readonly hitFlash: Float32Array;
   readonly turret: Float32Array; readonly muzzle: Float32Array;
+  /** Ships: per unit oars, seconds sinking and captor; and the men in the water (sim/naval.ts). */
+  readonly ship: Float32Array; readonly swim: Float32Array;
   readonly state: Uint8Array;
   readonly type: Uint8Array;
   readonly faction: Uint8Array;
@@ -43,6 +45,8 @@ export function factionStats(w: Pick<WorldView, 'factions' | 'regiments' | 'stat
     let men = 0, menAlive = 0;
     for (const r of w.regiments) {
       if (r.faction !== fi) continue;
+      // A side that came by sea is counted in ships, not in the men it put on an islet.
+      if (!r.type.ship && w.regiments.some((o) => o.type.ship && o.side === r.side)) continue;
       const per = r.def.menPerUnit ?? 1;
       men += r.initial * per;
       for (const u of r.units) if (w.state[u] === 1 /* Active */ || w.state[u] === 6 /* Waiting */) menAlive += per;

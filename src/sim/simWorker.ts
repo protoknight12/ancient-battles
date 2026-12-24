@@ -43,7 +43,7 @@ function snapshot(w: World, stepMs: number): { snap: Snapshot; transfer: ArrayBu
   const snap: Snapshot = {
     time: w.time, winner: w.winner, winText: w.winText, stepMs,
     x: copy(w.x), y: copy(w.y), vx: copy(w.vx), vy: copy(w.vy), facing: copy(w.facing), hitFlash: copy(w.hitFlash),
-    state: copy(w.state), tgt: copy(w.tgt), turret: copy(w.turret), muzzle: copy(w.muzzle),
+    state: copy(w.state), tgt: copy(w.tgt), turret: copy(w.turret), muzzle: copy(w.muzzle), ship: copy(w.ship), swim: copy(w.swim),
     pCount: p, px0: copy(w.px0, p), py0: copy(w.py0, p), px1: copy(w.px1, p), py1: copy(w.py1, p), pt: copy(w.pt, p), pdur: copy(w.pdur, p), pkind: copy(w.pkind, p),
     puffX: copy(w.puffX), puffY: copy(w.puffY), puffAge: copy(w.puffAge), puffSize: copy(w.puffSize),
     evCount: w.evCount, evType: copy(w.evType, w.evCount), evX: copy(w.evX, w.evCount), evY: copy(w.evY, w.evCount),
@@ -68,7 +68,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const { snap, transfer } = snapshot(w, 0);
       post({ type: 'ready', n: w.n, typeList: w.typeList, factions: w.factions, regiments: w.regiments, type_: w.type.slice(), faction: w.faction.slice(), snap }, transfer);
     } else if (m.type === 'run' && world) {
-      if (m.recycle) spare = m.recycle.concat(spare).slice(0, 80);
+      if (m.recycle) spare = m.recycle.concat(spare).slice(0, 90);
       const t0 = performance.now();
       for (let k = 0; k < m.steps; k++) world.step();
       const { snap, transfer } = snapshot(world, m.steps ? (performance.now() - t0) / m.steps : 0);

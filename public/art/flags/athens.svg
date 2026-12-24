@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+  <!-- Athens: the owl of Athena from her silver tetradrachms. Greek city-states carried no flags. -->
+  <rect x="3" y="3" width="144" height="94" rx="3" fill="#2e4f8c" stroke="#2a1f17" stroke-width="5"/>
+  <g fill="#f4e9cf" stroke="#2a1f17" stroke-width="4" stroke-linejoin="round">
+    <path d="M52 40Q52 18 75 22Q98 18 98 40Q104 70 84 80L66 80Q46 70 52 40Z"/>
+    <path d="M52 26L48 12L64 22Z"/><path d="M98 26L102 12L86 22Z"/>
+    <circle cx="64" cy="40" r="11"/><circle cx="86" cy="40" r="11"/>
+    <circle cx="64" cy="40" r="4" fill="#2a1f17"/><circle cx="86" cy="40" r="4" fill="#2a1f17"/>
+    <path d="M71 50L75 60L79 50Z" fill="#e9b949"/>
+    <path d="M64 80V89M86 80V89" fill="none" stroke="#e9b949" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

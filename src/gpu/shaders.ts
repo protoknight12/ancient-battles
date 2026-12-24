@@ -247,6 +247,11 @@ const ROWS: f32 = ATLAS_ROWS;
     let lod = clamp((6. - cam.zoom) / 4., 0., 0.75);
     rgb = mix(rgb, v.tint * c.a, lod);
   }
+  if (v.mode > 4.5) {
+    // Ships are big enough to keep their drawing further out; only lean toward the side's colour from very far.
+    let lod = clamp((6. - cam.zoom) / 6., 0., 0.55);
+    rgb = mix(rgb, v.tint * c.a, lod);
+  }
   rgb = mix(rgb, vec3f(0.9, 0.15, 0.1) * c.a, v.flash * 0.6);
   return vec4f(rgb, c.a) * v.alpha;
 }

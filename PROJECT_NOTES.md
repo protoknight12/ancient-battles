@@ -77,6 +77,21 @@ Useful AI concepts:
 - **Balance:** the `hit` column and a scenario's `damageFactor` (chance to strike, for missiles; damage, for melee) set how fast a battle bleeds. Re-run every battle after touching either.
 - Heavy and light missiles are told apart by `Missile` (`src/sim/damage.ts`): arrow, javelin, stone and bullet are small arms; shell, tank-shell, rocket, air-gun and bomb are heavy.
 
+## Naval combat
+
+Added 2026-12-24 for Salamis. A unit type with a `ship` entry (`unitTypes.ts`: `greek-trireme`, `phoenician-trireme`, `ionian-trireme`) is a warship: one circle is one ship, a regiment is a squadron. All of it is in `src/sim/naval.ts` (`Fleet`), called from `World.step`; ships skip the soldier AI, the soldiers' spatial hash and collision.
+
+- **Movement:** limited turn rate, look-ahead to keep off the shore, ease off behind friends. Orders: `hold`/`defend` keep station, `advance` moves the line and fights what comes near, `charge` hunts out to 450 m, `withdraw` backs water (stern first), `withdraw` with `leave` or a rout runs along `naval.flee[side]` and leaves the field.
+- **Ram:** beak into a hull at 2.2 m/s closing or more; damage grows with closing speed and how square it is (bow to bow does little and hurts both). `hp` is the hull. Afterwards she backs off (`backs`) or stays locked.
+- **Oar shear:** hulls sliding past near-parallel: the slower loses most of her oars (slow, turns badly).
+- **Boarding:** locked ships are decided by marines (`marines`, `fight`); the beaten ship is a prize (`State.Surrendered`, drawn in the captor's colour). Arrows thin out marines.
+- **Sinking:** holed ships founder (`State.Drowned`), stay awash as obstacles for 90 s; men in the water swim to `naval.shore[side]` (speed 0.15 = can't swim).
+- **Swell** (`naval.swell`): `tall` ships turn and row worse and are pushed downwind.
+- **Morale:** per squadron; a squadron breaks on losses and shakes those near it. A side that has ships is beaten when its ships are (men on an islet don't count), and the HUD counts ships.
+- **Balance levers:** `hp`, `ramPower`, `backs`, `fight`, `discipline` in `unitTypes.ts`; the ram damage line in `Fleet.ram`.
+- **Art** (`public/art/units`): `<ship>.svg` (viewBox `-21 -21 42 42`, bow to +x, oars not included), `oars-1.svg`, `oars-2.svg` (stroke frames), `oars-broken.svg`, `wake.svg`, `swimmer.svg`, `swell.svg`. Sound: `ram`.
+- **Creator:** triremes can be placed on water; a ship placed there fights with these rules (no flee routes or swell).
+
 ## Performance
 
 Method: profile first (`node --cpu-prof`, a headless run with per-step timing), change one thing, re-run all battles. Sources: the mjgdev devlog "How I Optimized Huge Battles" (web workers, zones, halo exchange) and Simon Schaep's Research_Optimizing_Battle_Simulators (grid partitioning, finding targets per cell, agent pooling).
@@ -144,6 +159,7 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 | --- | --- | --- | --- |
 | `thermopylae-1` | Thermopylae, days 1–2 | 2 men (5 as authored) | The Greeks hold until the time limit. The Medes and Cissians leave the field, and the Immortals lose about 70% and withdraw. |
 | `thermopylae-3` | Thermopylae, last stand | 2 men (4 authored) | The Persians win by about 480 s. Leonidas falls, the Thebans surrender, and the Spartans die under the arrows. |
+| `salamis` | Salamis, Sept 480 BC | 1 ship (Psyttaleia: 2 men) | The Greeks win at nightfall (620 s). About 100 Greek ships sunk or taken and 210 Persian, the rest of the King's fleet partly in flight. The Psyttaleia garrison is wiped out. |
 | `ice` | Battle on the Ice, 1242 | 1 man (2 authored) | The Rus win by about 440 s after the flank charges at 200 and 212 s. No one drowns. |
 | `ice-legend` | Battle on the Ice, legend | 1 man (2 authored) | As above, plus about 140 crusaders drowned. Almost no Rus drown. |
 | `desert-sabre` | Desert Sabre, 24-28 Feb 1991 | 100 men | Coalition wins at the ceasefire (400 s). Few coalition losses (about 800); most Iraqi infantry surrenders. |
@@ -159,6 +175,10 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-24: Salamis and naval combat
+- Boyan left the choice of battle and new mechanic to Claude for the holidays. New battle `salamis` (366 Greek and 650 Persian triremes on real GLO-30 terrain, 8 m cells, modern harbour piers removed) and ships: see "Naval combat". New flags `athens.svg`, `aegina.svg`.
+- Losses run higher on the Greek side than Diodorus reports (more than 40 ships against more than 200): captures by boarding are the lever.
 
 ### 2026-12-24: Structures and siege machines
 - Boyan: add bunkers, bunker machine guns, siege machines, trebuchets, forts and so on. See "Structures and siege machines". All are placeable in the battle creator (Units and Build tabs) and saved in share links.

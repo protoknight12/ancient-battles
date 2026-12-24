@@ -5,6 +5,7 @@ import { Terrain } from './terrain';
 import { WORK_STATS, WorkState } from './works';
 import { factionStats } from './view';
 import { gasDensity } from './gas';
+import { Fleet, MAX_SWIMMERS, SHIP_FIELDS, SWIM_FIELDS } from './naval';
 
 export enum State { Dead = 0, Active = 1, Routing = 2, Drowned = 3, Fled = 4, Surrendered = 5, Waiting = 6 }
 
@@ -12,7 +13,7 @@ export enum State { Dead = 0, Active = 1, Routing = 2, Drowned = 3, Fled = 4, Su
 export enum Ev {
   HitMetal = 1, HitBlock = 2, Bow = 3, Sling = 4, Javelin = 5, ArrowFlesh = 6, ArrowShield = 7,
   ArrowGround = 8, Death = 9, IceCrack = 10, Splash = 11, Cry = 12, Horn = 13, Crossbow = 14, Trumpet = 15,
-  Rifle = 16, Cannon = 17, Shell = 18,
+  Rifle = 16, Cannon = 17, Shell = 18, Ram = 19,
 }
 
 /** Projectile kinds (World.pkind), also used by the renderer. */
@@ -155,6 +156,11 @@ export class World {
   /** Scenario rangeFactor: distances in the soldier AI shrink with it on maps drawn at a reduced scale. */
   readonly rangeK: number;
   readonly regiments: Regiment[] = [];
+  /** Naval combat, when the battle has ships (sim/naval.ts). */
+  private fleet: Fleet | null = null;
+  /** Per unit, for drawing ships (see SHIP_FIELDS), and the men in the water. */
+  readonly ship: Float32Array;
+  readonly swim: Float32Array;
   readonly n: number;
   time = 0;
   winner: number | null = null;
@@ -254,6 +260,9 @@ export class World {
     this.turret = new Float32Array(n); this.muzzle = new Float32Array(n); this.aimAt = new Int32Array(n).fill(-1);
     this.attackers = new Uint8Array(n); this.attackersNext = new Uint8Array(n);
     this.radius = new Float32Array(n); this.mass = new Float32Array(n);
+    const afloat = scenario.regiments.some((r) => UNIT_TYPES[r.unitType]?.ship);
+    this.ship = new Float32Array(afloat ? n * SHIP_FIELDS : 1);
+    this.swim = new Float32Array(afloat ? MAX_SWIMMERS * SWIM_FIELDS : SWIM_FIELDS).fill(-1);
 
     this.rCols = Math.ceil(scenario.terrain.width / GRID) + 1;
     this.rRows = Math.ceil(scenario.terrain.height / GRID) + 1;
@@ -281,7 +290,7 @@ export class World {
       if (fi < 0) throw new Error(`Unknown faction "${def.faction}" in regiment ${def.name}`);
       const form: Formation = def.formation ?? 'line';
       const loose = form === 'loose';
-      const spacing = def.spacing ?? type.radius * FORM[form].spacing;
+      const spacing = def.spacing ?? (type.ship ? type.ship.beam + 12 : type.radius * FORM[form].spacing);
       const r: Regiment = {
         def, index: ri, faction: fi, side: this.factions[fi].side, type, typeIndex: this.typeList.indexOf(type),
         mounted: type.mount !== 'none', units: [], initial: def.count, alive: def.count, morale: 1,
@@ -325,6 +334,10 @@ export class World {
       }
     });
     this.regPass = new Uint8Array(this.regiments.length);
+    if (afloat) {
+      this.fleet = new Fleet(this, this.rand);
+      for (const r of this.regiments) if (r.type.ship) this.fleet.deploy(r);
+    }
     for (const r of this.regiments) {
       if (r.def.follow) r.leader = this.regiments.find((o) => o.def.name === r.def.follow) ?? null;
     }
@@ -463,7 +476,7 @@ export class World {
    * front if it can, so lines stay level). Skirmishers, followers, orbs and men passing through are left alone.
    */
   private separate(step: number) {
-    const apart = (r: Regiment) => !r.type.static && !r.type.siege && r.alive > 0 && r.arrived && !r.routed && !r.surrendered && !r.leader && !r.type.flies
+    const apart = (r: Regiment) => !r.type.ship && !r.type.static && !r.type.siege && r.alive > 0 && r.arrived && !r.routed && !r.surrendered && !r.leader && !r.type.flies
       && r.form !== 'loose' && r.form !== 'orb' && r.form !== 'column' && r.order !== 'withdraw' && (!r.mounted || r.cav === 'approach');
     const half = (r: Regiment) => {
       const w = Math.max(1, Math.min(this.formWidth(r), r.layoutN));
@@ -496,7 +509,7 @@ export class World {
 
   /** Squeeze the formation where the ground is narrow (a pass, a shore). */
   private fitToTerrain(r: Regiment) {
-    if (r.form === 'orb' || r.type.flies || r.type.static || r.type.siege) return;
+    if (r.form === 'orb' || r.type.ship || r.type.flies || r.type.static || r.type.siege) return;
     const want = r.form === 'column' ? Math.min(r.def.width, r.mounted ? 4 : 8) : r.def.width;
     const full = want * r.spacing;
     const [left, right] = this.terrain.freeSpan(r.ax, r.ay, r.facing, full / 2 + 4);
@@ -512,7 +525,7 @@ export class World {
 
   // ---------------------------------------------------------------- helpers
 
-  private emit(type: Ev, x: number, y: number) {
+  emit(type: Ev, x: number, y: number) {
     if (this.evCount >= MAX_EVENTS) return;
     const k = this.evCount++;
     this.evType[k] = type; this.evX[k] = x; this.evY[k] = y;
@@ -536,7 +549,7 @@ export class World {
     let used = 0;
     for (let i = 0; i < n; i++) {
       const st = S[i];
-      if (st !== State.Active && st !== State.Routing && st !== State.Surrendered || this.typeList[this.type[i]].flies) { cellOf[i] = -1; continue; }
+      if (st !== State.Active && st !== State.Routing && st !== State.Surrendered || this.typeList[this.type[i]].flies || this.typeList[this.type[i]].ship) { cellOf[i] = -1; continue; }
       const cx = Math.min(rCols - 1, Math.max(0, (X[i] / GRID) | 0));
       const cy = Math.min(rRows - 1, Math.max(0, (Y[i] / GRID) | 0));
       const c = this.bucket(cx, cy);
@@ -727,12 +740,13 @@ export class World {
         while (r.fleeIdx < r.fleePath.length - 1 && Math.hypot(r.fleePath[r.fleeIdx].x - r.cx, r.fleePath[r.fleeIdx].y - r.cy) < 30) r.fleeIdx++;
       }
       if (!alive || !r.arrived) continue;
+      if (r.type.ship) { this.fleet!.command(r); continue; }
       if (r.type.jet) { this.flyJet(r); continue; }
 
       // Nearest enemy regiment still fighting, or the scripted target.
       let best: Regiment | null = null, bestD = Infinity;
       for (const o of this.regiments) {
-        if (o.side === r.side || o.alive === 0 || o.routed || o.surrendered || !o.arrived || o.type.flies) continue;
+        if (o.side === r.side || o.alive === 0 || o.routed || o.surrendered || !o.arrived || o.type.flies || o.type.ship) continue;
         if (r.forcedTarget && o.def.name === r.forcedTarget) { best = o; bestD = (o.cx - r.cx) ** 2 + (o.cy - r.cy) ** 2; break; }
         const d = (o.cx - r.cx) ** 2 + (o.cy - r.cy) ** 2;
         if (d < bestD) { bestD = d; best = o; }
@@ -1253,7 +1267,7 @@ export class World {
   }
 
   /** A named commander who survived the real battle: wounded at worst, never killed or drowned. */
-  private protectedCommander(u: number) {
+  protectedCommander(u: number) {
     const r = this.regiments[this.reg[u]];
     return u === r.commanderUnit && !!r.def.commander && !r.def.commanderFalls;
   }
@@ -1367,7 +1381,7 @@ export class World {
     }
   }
 
-  private kill(u: number, how: State) {
+  kill(u: number, how: State) {
     const st = this.state[u];
     if (st !== State.Active && st !== State.Routing && st !== State.Surrendered) return;
     this.state[u] = how;
@@ -1445,6 +1459,12 @@ export class World {
     this.muzzle[i] = 1;
   }
 
+  /** A bow shot from a ship's deck (sim/naval.ts decides what it hits). */
+  arrow(i: number, tx: number, ty: number) { this.fire(i, tx, ty, 0, 6, 110, PK.Arrow); }
+
+  /** Spray thrown up where hulls strike. */
+  splash(x: number, y: number, size: number) { this.puff(x, y, size); }
+
   /** A puff of gun smoke (size = radius in metres). */
   private puff(x: number, y: number, size: number) {
     const k = this.puffNext;
@@ -1519,6 +1539,7 @@ export class World {
         }
         if (best >= 0 && this.typeList[this.type[best]].turret) this.vehicleHit(best, MISSILE_OF[pk], this.pdmg[k], this.px0[k], this.py0[k]);
         else if (best >= 0) this.missileHit(best, MISSILE_OF[pk], 1, this.px0[k], this.py0[k]);
+        else if (this.fleet) this.fleet.missile(x, y, side);
         else this.emit(Ev.ArrowGround, x, y);
         continue;
       }
@@ -1584,6 +1605,7 @@ export class World {
       if (st !== State.Active && st !== State.Routing && st !== State.Surrendered) continue;
       const r = this.regiments[this.reg[i]];
       const ut = r.type;
+      if (ut.ship) continue;
       if (ut.jet) { [this.x[i], this.y[i]] = this.slotPos(r, this.slot[i]); this.facing[i] = r.facing; continue; }
       this.cd[i] -= DT; this.rcd[i] -= DT;
       let dvx = 0, dvy = 0, speed = Math.max(ut.speed, r.speedOverride * 1.15);
@@ -1813,7 +1835,7 @@ export class World {
       const xi = X[i], yi = Y[i];
       let nx = xi + VX[i] * DT, ny = yi + VY[i] * DT;
       if (this.typeList[this.type[i]].flies) { X[i] = Math.min(W, Math.max(0, nx)); Y[i] = Math.min(H, Math.max(0, ny)); continue; }
-      if (this.typeList[this.type[i]].static) continue;
+      if (this.typeList[this.type[i]].static || this.typeList[this.type[i]].ship) continue;
       const q = ri + this.bigRadius;
       const x0 = Math.max(0, ((nx - q) / GRID) | 0), x1 = Math.min(rCols - 1, ((nx + q) / GRID) | 0);
       const y0 = Math.max(0, ((ny - q) / GRID) | 0), y1 = Math.min(rRows - 1, ((ny + q) / GRID) | 0);
@@ -1868,6 +1890,7 @@ export class World {
       if (frozen && tr.depth(X[i], Y[i]) > 1.1 && !tr.onIce(X[i], Y[i]) && !this.protectedCommander(i)) this.kill(i, State.Drowned);
     }
 
+    this.fleet?.step();
     this.updateProjectiles();
     this.agePuffs();
     this.updateIce();
@@ -1912,6 +1935,8 @@ export class World {
     const fighting = new Set<number>();
     for (const r of this.regiments) {
       if (r.surrendered || r.routed || r.type.flies) continue;
+      // A side that came by sea is beaten when its ships are: men left on an islet don't hold it.
+      if (!r.type.ship && this.fleet?.sides.has(r.side)) continue;
       if (r.type.siege && !r.type.ranged) continue; // a ram alone cannot hold the field
       if (!r.arrived || r.alive > 0) {
         // A regiment that has left the field no longer counts.

@@ -246,7 +246,7 @@ export class OrderOfBattle {
         let st = '', cls = '';
         if (!r.arrived) { st = 'not yet arrived'; cls = 'later'; }
         else if (r.surrendered) { st = 'surrendered'; cls = 'bad'; }
-        else if (a === 0) { st = 'destroyed'; cls = 'bad'; }
+        else if (a === 0 && !(r.routed && r.alive > 0)) { st = 'destroyed'; cls = 'bad'; }
         else if (r.routed) { st = 'routing'; cls = 'bad'; }
         else if (r.engaged > 0) { st = 'fighting'; cls = 'fight'; }
         else st = FORM_NAMES[r.form] ?? r.form;
