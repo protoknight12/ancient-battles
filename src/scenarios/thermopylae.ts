@@ -1,4 +1,4 @@
-import type { CommanderDef, FactionDef, ProvinceMapDef, Scenario } from '../sim/types';
+import type { CommanderDef, FactionDef, ProvinceMapDef, Scenario, WorkDef } from '../sim/types';
 import { loadHeightmap } from './terrainData';
 
 /*
@@ -12,7 +12,8 @@ import { loadHeightmap } from './terrainData';
 
 const W = Math.PI, E = 0; // facings
 
-const WALL = [[1450, 868, 1450, 928], [1450, 954, 1450, 1018]];
+// The old Phocian wall (Herodotus 7.176, 7.208), with its gateway left open.
+const WALL: WorkDef[] = [[1450, 868, 1450, 928], [1450, 954, 1450, 1018]].map(([x1, y1, x2, y2]) => ({ kind: 'wall', x1, y1, x2, y2 }));
 
 const greekFactions: FactionDef[] = [
   { id: 'sparta', name: 'Sparta', color: '#a3201c', flag: 'sparta', side: 0 },
@@ -128,7 +129,7 @@ async function terrain() {
   const { meta, elevation } = await loadHeightmap('thermopylae');
   return {
     width: meta.width, height: meta.height, cols: meta.cols, rows: meta.rows, elevation,
-    seaLevel: meta.seaLevel, walls: WALL, maxSlope: 0.42,
+    seaLevel: meta.seaLevel, works: WALL, maxSlope: 0.42,
   };
 }
 

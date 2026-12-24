@@ -142,7 +142,7 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Lines** (`TerrainDef.works`, `sim/works.ts`): stone wall, palisade, gate. Cut into pieces of at most 16 m with their own hit points; a fallen piece opens a way (nav grid is rebuilt). Men can't walk or strike through a standing piece, and are hard to hit close behind one. Infantry that find no way to the enemy hack at the piece in the way: quick on gates and palisades, very slow on stone. `TerrainDef.sandbags` is cover like a trench. The older `terrain.walls` stay indestructible.
 - **Units** (`static`, `siege`, `fortified`, `arc`, `minRange` on `UnitType`): bunker, MG bunker, MG nest, archer tower, trebuchet, catapult, ballista, battering ram, siege tower. One circle is one structure or machine (`crewServed`). Their AI is `World.machine` (aim and fire) and `World.siegeMove` (rams go for the gate, towers bridge the wall after 6 s, stone throwers aim at a wall in the way first).
 - **Damage** (`World.structureHit`): `fortified` is [arrows and bullets, melee]. Small arms rarely do anything; a few shells, bombs or boulders wreck a structure.
-- Not done: no premade battle uses them yet, no ladders, no fire, gates can't be opened by their defenders, and a breach made by a siege tower counts for both sides.
+- Not done: the walls at Thermopylae and Osowiec use them, no ladders, no fire, gates can't be opened by their defenders, and a breach made by a siege tower counts for both sides.
 
 ## Swapping assets
 
@@ -175,6 +175,10 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-24: Stone walls in older battles
+- The Phocian wall (both Thermopylae days) and the Osowiec fort ramparts are now `works` walls instead of the plain indestructible `walls`, so they are drawn as masonry and can be broken. Winners unchanged over two seeds; no piece fell.
+- Left as they were: Osowiec already has the trenches, wire and Maxims the sources mention, and they name no concrete bunkers on the Sosnenskaya position.
 
 ### 2026-12-24: Salamis and naval combat
 - Boyan left the choice of battle and new mechanic to Claude for the holidays. New battle `salamis` (366 Greek and 650 Persian triremes on real GLO-30 terrain, 8 m cells, modern harbour piers removed) and ships: see "Naval combat". New flags `athens.svg`, `aegina.svg`.
