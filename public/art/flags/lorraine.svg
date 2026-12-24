@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+<!-- Godfrey of Bouillon: a gold cross on white. Heraldry is later than 1099, so this is a stand-in. -->
+<rect x="3" y="3" width="144" height="94" rx="2" fill="#f4f1e8"/><path d="M66.0 14H84.0V41H122V59H84.0V86H66.0V59H28V41H66.0Z" fill="#d6a046" stroke="#2a1f17" stroke-width="2"/>
+<rect x="3" y="3" width="144" height="94" rx="2" fill="none" stroke="#2a1f17" stroke-width="5"/>
+</svg>

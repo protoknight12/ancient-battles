@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- fatimid-infantry: 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0" cy="0" r="0.29" fill="#e8dcc0" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.2 -0.12Q0.06 0.02 0.14 0.22" fill="none" stroke="#a8976f" stroke-width="0.05" stroke-linecap="round"/>
+<path d="M-0.08 -0.24Q0.2 -0.06 0.22 0.1" fill="none" stroke="#a8976f" stroke-width="0.05" stroke-linecap="round"/>
+<circle cx="0.02" cy="0" r="0.09" fill="#b9452f" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.7 0.4L1.7 0.36" fill="none" stroke="#2a1f17" stroke-width="0.32" stroke-linecap="round"/>
+<path d="M-0.7 0.4L1.7 0.36" fill="none" stroke="#a8713f" stroke-width="0.1" stroke-linecap="round"/>
+<path d="M1.66 0.36Q1.85 0.22 2.14 0.36Q1.85 0.5 1.66 0.36Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.36" cy="0.39" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.3" cy="-0.44" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.32" cy="-0.62" r="0.38" fill="#ffffff" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="0.32" cy="-0.62" r="0.11" fill="#d6a046" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

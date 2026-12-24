@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- crusader-foot: 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0" cy="0" r="0.27" fill="#9a7a52" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0" cy="0" r="0.13" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.7 0.4L1.7 0.36" fill="none" stroke="#2a1f17" stroke-width="0.32" stroke-linecap="round"/>
+<path d="M-0.7 0.4L1.7 0.36" fill="none" stroke="#a8713f" stroke-width="0.1" stroke-linecap="round"/>
+<path d="M1.66 0.36Q1.85 0.22 2.14 0.36Q1.85 0.5 1.66 0.36Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.36" cy="0.39" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.3" cy="-0.46" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.45 -0.72Q0.1 -1.0 0.55 -0.74L0.98 -0.56L0.55 -0.4Q0.1 -0.26 -0.45 -0.42Q-0.62 -0.57 -0.45 -0.72Z" fill="#ffffff" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M-0.36 -0.57L0.7 -0.57" fill="none" stroke="#f6f2e6" stroke-width="0.11" stroke-linecap="round"/>
+<path d="M0.16 -0.79L0.16 -0.37" fill="none" stroke="#f6f2e6" stroke-width="0.11" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+<!-- The Fatimid caliphate flew white banners; the gold bands are decoration. -->
+<rect x="3" y="3" width="144" height="94" rx="2" fill="#f4f1e8"/><path d="M3 20H147M3 80H147" stroke="#d6a046" stroke-width="7"/><circle cx="75" cy="50" r="16" fill="none" stroke="#d6a046" stroke-width="6"/>
+<rect x="3" y="3" width="144" height="94" rx="2" fill="none" stroke="#2a1f17" stroke-width="5"/>
+</svg>

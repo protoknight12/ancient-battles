@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- fatimid-cavalry: 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<ellipse cx="-1.3" cy="0" rx="0.38" ry="0.13" fill="#3d2a1c" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<ellipse cx="0" cy="0" rx="1.15" ry="0.47" fill="#6e4a2e" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<ellipse cx="1.2" cy="0" rx="0.55" ry="0.23" fill="#6e4a2e" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<ellipse cx="1.7" cy="0" rx="0.32" ry="0.18" fill="#6e4a2e" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="1.52" cy="-0.17" r="0.08" fill="#3d2a1c" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="1.52" cy="0.17" r="0.08" fill="#3d2a1c" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.7 0L1.42 0" fill="none" stroke="#2a1f17" stroke-width="0.31" stroke-linecap="round"/>
+<path d="M0.7 0L1.42 0" fill="none" stroke="#3d2a1c" stroke-width="0.09" stroke-linecap="round"/>
+<path d="M-0.9 -0.55L0.35 -0.55Q0.55 0 0.35 0.55L-0.9 0.55Q-1.05 0 -0.9 -0.55Z" fill="#ffffff" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="-0.1" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<g transform="translate(-0.1 0)"><circle cx="0" cy="0" r="0.29" fill="#e8dcc0" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/><path d="M-0.2 -0.12Q0.06 0.02 0.14 0.22" fill="none" stroke="#a8976f" stroke-width="0.05" stroke-linecap="round"/><path d="M-0.08 -0.24Q0.2 -0.06 0.22 0.1" fill="none" stroke="#a8976f" stroke-width="0.05" stroke-linecap="round"/><circle cx="0.02" cy="0" r="0.09" fill="#b9452f" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/></g>
+<path d="M-0.7 0.38L2.2 0.3" fill="none" stroke="#2a1f17" stroke-width="0.33" stroke-linecap="round"/>
+<path d="M-0.7 0.38L2.2 0.3" fill="none" stroke="#a8713f" stroke-width="0.11" stroke-linecap="round"/>
+<path d="M2.15 0.3Q2.3 0.19 2.53 0.3Q2.3 0.41 2.15 0.3Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.1" cy="0.37" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.2" cy="-0.4" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.2" cy="-0.68" r="0.3" fill="#ffffff" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="0.2" cy="-0.68" r="0.09" fill="#d6a046" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

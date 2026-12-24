@@ -18,7 +18,7 @@ export const WORK_STATS: Record<WorkKind, { hp: number; hack: number; width: num
 
 export enum WorkState { Standing = 0, Breached = 1, /** A siege tower has put a bridge over it. */ Bridged = 2 }
 
-export interface Piece { kind: WorkKind; x1: number; y1: number; x2: number; y2: number; hp: number }
+export interface Piece { kind: WorkKind; x1: number; y1: number; x2: number; y2: number; hp: number; side?: number }
 
 /** True if segment a-b crosses segment c-d. */
 function crosses(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) {
@@ -38,7 +38,7 @@ export class Works {
       const n = Math.max(1, Math.ceil(Math.hypot(d.x2 - d.x1, d.y2 - d.y1) / PIECE));
       for (let i = 0; i < n; i++) {
         this.pieces.push({
-          kind: d.kind, hp: WORK_STATS[d.kind].hp,
+          kind: d.kind, hp: d.hp ?? WORK_STATS[d.kind].hp, side: d.side,
           x1: d.x1 + ((d.x2 - d.x1) * i) / n, y1: d.y1 + ((d.y2 - d.y1) * i) / n,
           x2: d.x1 + ((d.x2 - d.x1) * (i + 1)) / n, y2: d.y1 + ((d.y2 - d.y1) * (i + 1)) / n,
         });
