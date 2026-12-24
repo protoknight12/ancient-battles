@@ -1,4 +1,5 @@
-import type { Formation, FactionDef, Order, RegimentDef, Scenario, UnitType } from './types';
+import type { Formation, FactionDef, Order, RegimentDef, Scenario, UnitType, Weapon } from './types';
+import { MISSILES, penetrationChance, WOUND, type Missile } from './damage';
 import { UNIT_TYPES } from './unitTypes';
 import { Terrain } from './terrain';
 import { factionStats } from './view';
@@ -15,6 +16,12 @@ export enum Ev {
 
 /** Projectile kinds (World.pkind), also used by the renderer. */
 export enum PK { Arrow = 1, Javelin = 2, Stone = 3, Bullet = 4, Shell = 5, Gun = 6, Bomb = 7, TankShell = 8, Rocket = 9 }
+
+/** What each projectile does when it lands (see damage.ts). */
+const MISSILE_OF: Record<number, Missile> = {
+  [PK.Arrow]: 'arrow', [PK.Javelin]: 'javelin', [PK.Stone]: 'stone', [PK.Bullet]: 'bullet', [PK.Shell]: 'shell',
+  [PK.Gun]: 'air-gun', [PK.Bomb]: 'bomb', [PK.TankShell]: 'tank-shell', [PK.Rocket]: 'rocket',
+};
 
 export const DT = 1 / 30;
 /** Units at least this heavy (kg, rider plus horse) can break thin ice. */
@@ -1112,34 +1119,78 @@ export class World {
     return u === r.commanderUnit && !!r.def.commander && !r.def.commanderFalls;
   }
 
-  private damage(target: number, amount: number, fromX: number, fromY: number, missile: boolean, attackerWeapon: string) {
+  /** A hand-to-hand blow. */
+  private damage(target: number, amount: number, fromX: number, fromY: number, weapon: Weapon) {
     const tt = this.typeList[this.type[target]];
+    if (tt.turret) {
+      // Blades and rifle butts do nothing to armour; now and then someone gets a grenade through a hatch.
+      this.emit(Ev.HitMetal, this.x[target], this.y[target]);
+      if (weapon !== 'cannon' && this.rand() < 0.015 * (1 - tt.armour)) this.wound(target, tt.hp);
+      return;
+    }
     let red = tt.armour;
-    const ax = fromX - this.x[target], ay = fromY - this.y[target];
-    const fx = Math.cos(this.facing[target]), fy = Math.sin(this.facing[target]);
-    const dot = (ax * fx + ay * fy) / (Math.hypot(ax, ay) || 1);
+    const dot = this.bearing(target, fromX, fromY);
     let blocked = false;
     if (dot > 0.2 && tt.shieldBlock > 0) {
       const tr = this.regiments[this.reg[target]];
       const close = this.state[target] === State.Active ? FORM[tr.form].block : 0; // locked shields
-      red = Math.min(0.88, red + tt.shieldBlock * (missile ? 1.1 : 1) + close);
+      red = Math.min(0.88, red + tt.shieldBlock + close);
       blocked = this.rand() < tt.shieldBlock;
-    } else if (!missile && dot < -0.3) {
+    } else if (dot < -0.3) {
       amount *= 1.5; // struck from behind
       const r = this.regiments[this.reg[target]];
       r.morale -= 0.4 / r.initial;
     }
     if (this.state[target] === State.Routing) amount *= 1.4;
+    this.emit(blocked || weapon === 'axe' ? Ev.HitBlock : Ev.HitMetal, this.x[target], this.y[target]);
+    this.wound(target, amount * Math.max(0.05, 1 - red) * (blocked ? 0.35 : 1));
+  }
+
+  /**
+   * An arrow, bullet, stone or javelin that arrived at a man, or a burst that caught him. `strength` is 1 for a
+   * direct hit and less towards the edge of a blast. Returns quietly if it did him no harm.
+   */
+  private missileHit(target: number, kind: Missile, strength: number, fromX: number, fromY: number) {
+    const tt = this.typeList[this.type[target]], m = MISSILES[kind];
+    const x = this.x[target], y = this.y[target];
+    let chance = m.hit * strength * (this.scenario.damageFactor ?? 1);
     // Men in a trench are hard to hit, unless they have left it to attack.
-    if (missile && this.state[target] === State.Active && this.terrain.inTrench(this.x[target], this.y[target])) {
+    if (this.state[target] === State.Active && this.terrain.inTrench(x, y)) {
       const o = this.regiments[this.reg[target]].order;
-      if (o !== 'advance' && o !== 'charge') amount *= attackerWeapon === 'cannon' ? 0.4 : 0.3;
+      if (o !== 'advance' && o !== 'charge') chance *= kind === 'bullet' || kind === 'arrow' || kind === 'javelin' || kind === 'stone' ? 0.3 : 0.4;
     }
-    const dmg = amount * Math.max(0.05, 1 - red) * (blocked ? 0.35 : 1);
+    if (this.rand() >= chance) { this.emit(Ev.ArrowGround, x, y); return; }
+    let shield = 0;
+    if (tt.shieldBlock > 0 && this.bearing(target, fromX, fromY) > 0.2) {
+      const close = this.state[target] === State.Active ? FORM[this.regiments[this.reg[target]].form].block : 0;
+      shield = Math.min(0.95, tt.shieldBlock * m.shield + close);
+    }
+    if (this.rand() < shield || this.rand() < Math.min(0.9, tt.armour * m.armour)) { this.emit(Ev.ArrowShield, x, y); return; }
+    this.emit(Ev.ArrowFlesh, x, y);
+    // A horse takes more stopping than a man.
+    const down = m.down * (tt.mount === 'none' ? 1 : 0.7);
+    this.wound(target, tt.hp * (this.rand() < down ? 1 : WOUND));
+  }
+
+  /** A round that struck a vehicle: it gets through the armour or it does nothing. */
+  private vehicleHit(target: number, kind: Missile, power: number, fromX: number, fromY: number) {
+    const tt = this.typeList[this.type[target]];
+    const x = this.x[target], y = this.y[target];
+    const p = penetrationChance(kind, power, tt.armour, this.bearing(target, fromX, fromY) > 0.5);
+    if (this.rand() >= p) { this.emit(Ev.HitMetal, x, y); return; }
+    this.wound(target, tt.hp * (this.rand() < 0.75 ? 1 : WOUND));
+    if (this.state[target] === State.Dead) this.puff(x, y, -2.5); // it brews up
+  }
+
+  /** Cosine of the angle between the way a man or vehicle faces and where the blow comes from. */
+  private bearing(target: number, fromX: number, fromY: number) {
+    const ax = fromX - this.x[target], ay = fromY - this.y[target];
+    return (ax * Math.cos(this.facing[target]) + ay * Math.sin(this.facing[target])) / (Math.hypot(ax, ay) || 1);
+  }
+
+  private wound(target: number, dmg: number) {
     this.hp[target] -= dmg;
     this.hitFlash[target] = 1;
-    if (missile) this.emit(blocked ? Ev.ArrowShield : Ev.ArrowFlesh, this.x[target], this.y[target]);
-    else this.emit(blocked || attackerWeapon === 'axe' ? Ev.HitBlock : Ev.HitMetal, this.x[target], this.y[target]);
     if (this.hp[target] <= 0) {
       // A named commander who survived the real battle is only ever wounded.
       if (this.protectedCommander(target)) { this.hp[target] = 1; return; }
@@ -1232,7 +1283,7 @@ export class World {
   }
 
   /** A shell bursts: everyone of the enemy within the blast radius is hit, less so further out. */
-  private burst(x: number, y: number, side: number, dmg: number, blast: number, fromX: number, fromY: number, fire = 0) {
+  private burst(x: number, y: number, side: number, kind: Missile, dmg: number, blast: number, fromX: number, fromY: number, fire = 0) {
     this.emit(Ev.Shell, x, y);
     this.puff(x, y, fire ? -fire : blast * 0.55); // a negative size is an air strike: flame, then dust
     const { rCols, rRows, cellStart, cellItems, cellKey } = this;
@@ -1248,9 +1299,14 @@ export class World {
         if ((this.x[j] - x) ** 2 + (this.y[j] - y) ** 2 < blast * blast) hit.push(j);
       }
     }
+    const df = this.scenario.damageFactor ?? 1;
     for (const j of hit) {
-      const f = 1 - Math.hypot(this.x[j] - x, this.y[j] - y) / blast;
-      if (this.live(j)) this.damage(j, dmg * (0.35 + 0.65 * f), fromX, fromY, true, 'cannon');
+      if (!this.live(j)) continue;
+      const d = Math.hypot(this.x[j] - x, this.y[j] - y), tt = this.typeList[this.type[j]];
+      if (!tt.turret) this.missileHit(j, kind, 0.35 + 0.65 * (1 - d / blast), fromX, fromY);
+      else if (d < Math.max(this.radius[j] + 0.6, blast * 0.5)) this.vehicleHit(j, kind, dmg / df, fromX, fromY);
+      // A near miss only troubles thin-skinned vehicles: splinters through the plating, a track torn off.
+      else if (tt.armour < 0.5 && this.rand() < df * 0.15) this.wound(j, tt.hp * WOUND);
     }
   }
 
@@ -1262,7 +1318,7 @@ export class World {
         const x = this.px1[k], y = this.py1[k], side = this.pside[k];
         const air = this.pkind[k] === PK.Gun ? 2.5 : this.pkind[k] === PK.Bomb ? 6 : 0;
         const pk = this.pkind[k], flame = air || (pk === PK.TankShell ? 1.8 : pk === PK.Rocket ? 3.5 : 0);
-        if ((pk === PK.Shell || pk === PK.TankShell || pk === PK.Rocket || air) && this.pblast[k] > 0) { this.burst(x, y, side, this.pdmg[k], this.pblast[k], this.px0[k], this.py0[k], flame); continue; }
+        if ((pk === PK.Shell || pk === PK.TankShell || pk === PK.Rocket || air) && this.pblast[k] > 0) { this.burst(x, y, side, MISSILE_OF[pk], this.pdmg[k], this.pblast[k], this.px0[k], this.py0[k], flame); continue; }
         let best = -1, bd = Infinity;
         const { rCols, rRows, cellStart, cellItems, cellKey } = this;
         const cx0 = Math.max(0, ((x - 1.2) / GRID) | 0), cx1 = Math.min(rCols - 1, ((x + 1.2) / GRID) | 0);
@@ -1278,7 +1334,8 @@ export class World {
             if (d < tr * tr && d < bd) { bd = d; best = j; }
           }
         }
-        if (best >= 0) this.damage(best, this.pdmg[k], this.px0[k], this.py0[k], true, '');
+        if (best >= 0 && this.typeList[this.type[best]].turret) this.vehicleHit(best, MISSILE_OF[pk], this.pdmg[k], this.px0[k], this.py0[k]);
+        else if (best >= 0) this.missileHit(best, MISSILE_OF[pk], 1, this.px0[k], this.py0[k]);
         else this.emit(Ev.ArrowGround, x, y);
         continue;
       }
@@ -1444,7 +1501,7 @@ export class World {
             if (this.cd[i] <= 0) {
               const sp = Math.hypot(this.vx[i], this.vy[i]);
               const charging = sp > ut.speed * 0.6 ? ut.chargeBonus : 1;
-              this.damage(e, ut.meleeDamage * (0.7 + this.rand() * 0.6) * charging, this.x[i], this.y[i], false, ut.weapon);
+              this.damage(e, ut.meleeDamage * (0.7 + this.rand() * 0.6) * charging, this.x[i], this.y[i], ut.weapon);
               this.cd[i] = ut.meleeCooldown * (0.8 + this.rand() * 0.4);
               if (charging > 1) { this.vx[i] *= 0.3; this.vy[i] *= 0.3; }
             }
@@ -1637,7 +1694,9 @@ export class World {
 
   private decayFlash() {
     for (let i = 0; i < this.n; i++) {
-      if (this.hitFlash[i] > 0) this.hitFlash[i] = Math.max(0, this.hitFlash[i] - DT * 4);
+      // The wounded stay faintly red.
+      const floor = this.hp[i] > 0 && this.hp[i] < this.typeList[this.type[i]].hp * 0.5 ? 0.45 : 0;
+      if (this.hitFlash[i] > floor) this.hitFlash[i] = Math.max(floor, this.hitFlash[i] - DT * 4);
       if (this.muzzle[i] > 0) this.muzzle[i] = Math.max(0, this.muzzle[i] - DT * 6);
     }
   }
