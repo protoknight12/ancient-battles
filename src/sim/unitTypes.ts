@@ -158,4 +158,27 @@ export const UNIT_TYPES: Record<string, UnitType> = Object.fromEntries([
       meleeDamage: 14, chargeBonus: 2.0, hp: 140, speed: 5.5, discipline: 0.7, weight: 520 }),
   t({ id: 'circassian', name: 'Circassian Irregular Horse', weapon: 'sabre', mount: 'horse', radius: 0.9, mass: 4, armour: 0,
       meleeDamage: 14, chargeBonus: 2.0, hp: 130, speed: 5.5, discipline: 0.45, weight: 500 }),
+
+  // Structures and siege machines. One circle is one structure or machine with its crew. `fortified` is the share of
+  // damage taken from [arrows and bullets, melee]; see World.machine and World.structureFactor.
+  ...([
+    t({ id: 'bunker', name: 'Bunker (riflemen)', weapon: 'rifle', static: true, radius: 2.3, hp: 1500, armour: 0.4, fortified: [0.02, 0.2],
+        arc: 1.2, ranged: { range: 550, damage: 20, cooldown: 1.2, spread: 16, ammo: 3000 } }),
+    t({ id: 'bunker-mg', name: 'Bunker (machine gun)', weapon: 'rifle', static: true, radius: 2.3, hp: 1500, armour: 0.4, fortified: [0.02, 0.2],
+        arc: 1.0, ranged: { range: 900, damage: 16, cooldown: 0.5, spread: 14, ammo: 6000 } }),
+    t({ id: 'mg-nest', name: 'Machine-gun nest (sandbags)', weapon: 'rifle', static: true, radius: 1.6, hp: 300, armour: 0.6,
+        arc: 1.6, ranged: { range: 900, damage: 16, cooldown: 1.0, spread: 16, ammo: 3000 } }),
+    t({ id: 'tower', name: 'Archer tower', weapon: 'bow', static: true, radius: 2.0, hp: 900, armour: 0.3, fortified: [0.1, 0.3],
+        ranged: { range: 180, damage: 15, cooldown: 0.8, spread: 6, ammo: 600 } }),
+    t({ id: 'trebuchet', name: 'Trebuchet', weapon: 'siege', static: true, siege: 'boulder', radius: 2.4, hp: 600, fortified: [0.08, 0.6],
+        minRange: 70, ranged: { range: 320, damage: 320, cooldown: 18, spread: 12, ammo: 60, blast: 5 } }),
+    t({ id: 'catapult', name: 'Catapult (onager)', weapon: 'siege', siege: 'boulder', radius: 1.6, hp: 350, speed: 0.6, fortified: [0.15, 0.7],
+        minRange: 35, ranged: { range: 230, damage: 180, cooldown: 12, spread: 9, ammo: 60, blast: 3 } }),
+    t({ id: 'ballista', name: 'Ballista (bolt thrower)', weapon: 'siege', siege: 'bolt', radius: 1.2, hp: 180, speed: 0.8, fortified: [0.4, 1],
+        minRange: 8, ranged: { range: 260, damage: 160, cooldown: 7, spread: 3, ammo: 60 } }),
+    t({ id: 'battering-ram', name: 'Battering ram', weapon: 'none', siege: 'ram', radius: 1.8, hp: 700, speed: 0.9, fortified: [0.03, 0.5],
+        meleeDamage: 0 }),
+    t({ id: 'siege-tower', name: 'Siege tower', weapon: 'bow', siege: 'tower', radius: 2.2, hp: 1400, speed: 0.6, fortified: [0.05, 0.4],
+        ranged: { range: 110, damage: 14, cooldown: 1.2, spread: 5, ammo: 400 } }),
+  ].map((u) => ({ ...u, crewServed: true, discipline: 1, mass: 40, weight: 3000, chargeBonus: 1, speed: u.static ? 0 : u.speed }))),
 ].map((u) => [u.id, u]));

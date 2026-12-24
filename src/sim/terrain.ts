@@ -1,4 +1,5 @@
 import type { TerrainDef } from './types';
+import { Works, WorkState } from './works';
 
 /** Water shallower than this can be waded. */
 export const FORD_DEPTH = 1.1;
@@ -26,12 +27,16 @@ export class Terrain {
   readonly navCols: number;
   readonly navRows: number;
   private nav: Uint8Array;
+  /** The navigation grid without the works. */
+  private baseNav: Uint8Array;
   /** Navigation cell size in metres: 8 m, coarser on very large maps so path finding stays fast. */
   readonly navCell: number;
   /** Trench cover: 1 where a man stands in or just behind a trench. */
   readonly coverCols: number;
   private cover: Uint8Array | null = null;
   private wire = new Set<number>();
+  /** Walls, palisades and gates, which can be breached. */
+  readonly works: Works;
 
   constructor(def: TerrainDef) {
     this.def = def;
@@ -81,7 +86,10 @@ export class Terrain {
         if (c >= 0 && r >= 0 && c < this.navCols && r < this.navRows) this.nav[r * this.navCols + c] = 1;
       }
     }
-    // Trenches give cover within a few metres of their line.
+    this.works = new Works(def.works);
+    this.baseNav = this.nav.slice();
+    this.blockWorks();
+    // Trenches and sandbags give cover within a few metres of their line.
     this.coverCols = Math.ceil(def.width / COVER) + 1;
     for (const [x1, y1, x2, y2] of def.wire ?? []) {
       const len = Math.hypot(x2 - x1, y2 - y1);
@@ -90,10 +98,11 @@ export class Terrain {
         this.wire.add(Math.floor(y / COVER) * this.coverCols + Math.floor(x / COVER));
       }
     }
-    if (def.trenches?.length) {
+    const dugIn = [...(def.trenches ?? []), ...(def.sandbags ?? [])];
+    if (dugIn.length) {
       const coverRows = Math.ceil(def.height / COVER) + 1;
       this.cover = new Uint8Array(this.coverCols * coverRows);
-      for (const [x1, y1, x2, y2] of def.trenches) {
+      for (const [x1, y1, x2, y2] of dugIn) {
         const len = Math.hypot(x2 - x1, y2 - y1);
         for (let d = 0; d <= len; d += 2) {
           const x = x1 + ((x2 - x1) * d) / len, y = y1 + ((y2 - y1) * d) / len;
@@ -104,6 +113,38 @@ export class Terrain {
         }
       }
     }
+  }
+
+  /** Path-finding cells the standing works cross are blocked. */
+  private blockWorks() {
+    const NAV = this.navCell;
+    this.nav.set(this.baseNav);
+    this.works.pieces.forEach((p, i) => {
+      if (!this.works.standing(i)) return;
+      const len = Math.hypot(p.x2 - p.x1, p.y2 - p.y1);
+      for (let d = 0; d <= len; d += 2) {
+        const c = Math.floor((p.x1 + ((p.x2 - p.x1) * d) / len) / NAV), r = Math.floor((p.y1 + ((p.y2 - p.y1) * d) / len) / NAV);
+        if (c >= 0 && r >= 0 && c < this.navCols && r < this.navRows) this.nav[r * this.navCols + c] = 1;
+      }
+    });
+    // A way through always stays a way through, however the pieces fall across the grid.
+    this.works.pieces.forEach((_, i) => {
+      if (this.works.standing(i)) return;
+      const [mx, my] = this.works.mid(i);
+      for (let r = Math.floor((my - 5) / NAV); r <= Math.floor((my + 5) / NAV); r++) {
+        for (let c = Math.floor((mx - 5) / NAV); c <= Math.floor((mx + 5) / NAV); c++) {
+          if (c >= 0 && r >= 0 && c < this.navCols && r < this.navRows) this.nav[r * this.navCols + c] = this.baseNav[r * this.navCols + c];
+        }
+      }
+    });
+  }
+
+  /** Breach or bridge a piece of wall, palisade or gate. */
+  openWork(i: number, how: WorkState) {
+    if (!this.works.standing(i)) return;
+    this.works.state[i] = how;
+    this.works.version++;
+    this.blockWorks();
   }
 
   /** True if (x,y) is tangled in barbed wire. */
@@ -281,8 +322,8 @@ export class Terrain {
   freeSpan(x: number, y: number, facing: number, maxHalf: number): [number, number] {
     const rx = -Math.sin(facing), ry = Math.cos(facing);
     let left = 0, right = 0;
-    for (let d = 2; d <= maxHalf; d += 2) { if (!this.walkable(x - rx * d, y - ry * d)) break; left = d; }
-    for (let d = 2; d <= maxHalf; d += 2) { if (!this.walkable(x + rx * d, y + ry * d)) break; right = d; }
+    for (let d = 2; d <= maxHalf; d += 2) { if (!this.walkable(x - rx * d, y - ry * d) || this.works.blocks(x - rx * (d - 2), y - ry * (d - 2), x - rx * d, y - ry * d)) break; left = d; }
+    for (let d = 2; d <= maxHalf; d += 2) { if (!this.walkable(x + rx * d, y + ry * d) || this.works.blocks(x + rx * (d - 2), y + ry * (d - 2), x + rx * d, y + ry * d)) break; right = d; }
     return [left, right];
   }
 }

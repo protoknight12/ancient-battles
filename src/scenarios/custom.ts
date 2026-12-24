@@ -20,6 +20,8 @@ export const CELL = 12.5;
 export const ORDERS_OFFERED: Order[] = ['advance', 'charge', 'hold', 'defend', 'skirmish', 'shoot'];
 export const FORMATIONS: Formation[] = ['line', 'phalanx', 'shieldwall', 'crescent', 'wedge', 'loose', 'column'];
 export const SPEEDS = [1, 2, 4];
+const MAX_WORKS = 600;
+export const WORK_KINDS = ['wall', 'palisade', 'gate', 'sandbags', 'trench', 'wire'] as const;
 const MAX_CIRCLES = 20000, MAX_REGIMENTS = 200, MAX_FACTIONS = 8, MAX_PROV = 64;
 
 export interface BattleDoc {
@@ -47,6 +49,8 @@ export interface BattleDoc {
   }[];
   regions: { name: string; water: boolean }[];
   provinces: { name: string; region: number; x: number; y: number }[];
+  /** Fortifications drawn as lines. Missing in battles saved before they existed. */
+  works?: { kind: (typeof WORK_KINDS)[number]; x1: number; y1: number; x2: number; y2: number }[];
 }
 
 export const grid = (size: number) => ({
@@ -65,15 +69,18 @@ export function newDoc(size = 1): BattleDoc {
       { name: 'Red army', color: '#b0222a', flag: 'sparta', side: 0 },
       { name: 'Blue army', color: '#2f6fa8', flag: 'persia', side: 1 },
     ],
-    regiments: [], regions: [], provinces: [],
+    regiments: [], regions: [], provinces: [], works: [],
   };
 }
 
 export function toScenario(d: BattleDoc): Scenario {
   const g = grid(d.size);
+  const lines = (kind: string) => (d.works ?? []).filter((w) => w.kind === kind).map((w) => [w.x1, w.y1, w.x2, w.y2]);
   return {
     id: d.id, title: d.title || 'Untitled battle', date: 'Custom battle', description: d.description,
-    terrain: { width: g.width, height: g.height, cols: g.cols, rows: g.rows, seaLevel: 0, elevation: Float32Array.from(d.h, (v) => v / 10) },
+    terrain: { width: g.width, height: g.height, cols: g.cols, rows: g.rows, seaLevel: 0, elevation: Float32Array.from(d.h, (v) => v / 10),
+      works: (d.works ?? []).flatMap((w) => (w.kind === 'wall' || w.kind === 'palisade' || w.kind === 'gate' ? [{ ...w, kind: w.kind }] : [])),
+      sandbags: lines('sandbags'), trenches: lines('trench'), wire: lines('wire') },
     factions: d.factions.map((f, i) => ({ id: 'f' + i, ...f })),
     regiments: d.regiments.map((r, i) => ({
       name: `${r.name || UNIT_TYPES[r.unitType].name} #${i + 1}`, faction: 'f' + r.faction, unitType: r.unitType,
@@ -157,6 +164,11 @@ export function check(raw: unknown, h: Int16Array): BattleDoc {
       name: str(p.name, 40), region: int(p.region, 0, regions.length - 1), x: num(p.x, 0, g.width), y: num(p.y, 0, g.height),
     })),
   };
+  d.works = list(o.works ?? [], MAX_WORKS, (w) => ({
+    kind: oneOf(w.kind, WORK_KINDS),
+    x1: num(w.x1, 0, g.width), y1: num(w.y1, 0, g.height), x2: num(w.x2, 0, g.width), y2: num(w.y2, 0, g.height),
+  }));
+  if (d.works.reduce((n, w) => n + Math.hypot(w.x2 - w.x1, w.y2 - w.y1), 0) > 30000) fail('too many walls');
   if (d.regiments.reduce((n, r) => n + circles(d, r), 0) > MAX_CIRCLES * 2) fail('too many soldiers');
   return d;
 }

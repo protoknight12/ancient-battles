@@ -1,6 +1,10 @@
 /** Shared data types for scenarios and the simulation. World units are metres. */
 
-export type Weapon = 'spear' | 'sword' | 'axe' | 'bow' | 'crossbow' | 'sling' | 'javelin' | 'lance' | 'rifle' | 'cannon' | 'sabre' | 'none';
+export type Weapon = 'spear' | 'sword' | 'axe' | 'bow' | 'crossbow' | 'sling' | 'javelin' | 'lance' | 'rifle' | 'cannon' | 'sabre' | 'siege' | 'none';
+
+/** A breakable fortification drawn as a line (sim/works.ts). */
+export type WorkKind = 'wall' | 'palisade' | 'gate';
+export interface WorkDef { kind: WorkKind; x1: number; y1: number; x2: number; y2: number }
 export type Shield = 'none' | 'round' | 'large-round' | 'wicker' | 'kite' | 'heater';
 export type Mount = 'none' | 'horse' | 'armoured-horse' | 'camel' | 'elephant';
 
@@ -52,6 +56,16 @@ export interface UnitType {
   gasMask?: boolean;
   /** A crewed weapon like a machine gun: one circle is one gun, never re-divided by the men-per-circle setting. */
   crewServed?: boolean;
+  /** A structure or emplacement: never moves, is never pushed, routed or re-formed. */
+  static?: boolean;
+  /** Share of damage it takes from [small arms and arrows, melee]. Cannon, shells, bombs and boulders do full damage. */
+  fortified?: [number, number];
+  /** Embrasure: fires only this far (radians) either side of the way it was placed. */
+  arc?: number;
+  /** Cannot shoot closer than this (metres). */
+  minRange?: number;
+  /** Siege machines: throws boulders or bolts, batters walls, or bridges them. */
+  siege?: 'boulder' | 'bolt' | 'ram' | 'tower';
   /** Heavy units can break thin ice (see scenario.iceStrength). */
   weight: number;
 }
@@ -195,6 +209,10 @@ export interface TerrainDef {
   /** If set, iceStrength applies only inside these thin-ice patches (x, y, radius in m),
    *  each one from `from` seconds on (ice cracked and weakened by the fighting). */
   thinIce?: { x: number; y: number; r: number; from?: number }[];
+  /** Breakable fortifications: walls, palisades and gates. */
+  works?: WorkDef[];
+  /** Sandbag lines, each [x1,y1,x2,y2]: cover like a trench. */
+  sandbags?: number[][];
   /** Impassable line segments (walls), each [x1,y1,x2,y2]. */
   walls?: number[][];
   /** Ground steeper than this (rise over run) cannot be climbed. */

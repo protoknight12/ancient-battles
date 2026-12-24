@@ -9,7 +9,7 @@ import { Terrain } from '../sim/terrain';
 import { fbm } from '../scenarios/noise';
 import { parseYouTube } from '../audio/music';
 import {
-  CELL, FLAGS, FORMATIONS, ORDERS_OFFERED, SIZES, SPEEDS, circles, decode, encode, grid, isGun, newDoc, newId, playProblem, toScenario,
+  CELL, FLAGS, FORMATIONS, ORDERS_OFFERED, SIZES, SPEEDS, WORK_KINDS, circles, decode, encode, grid, isGun, newDoc, newId, playProblem, toScenario,
   type BattleDoc,
 } from '../scenarios/custom';
 import { codes, saveCode, removeCode } from './store';
@@ -27,7 +27,15 @@ export interface EditorHost {
   listChanged(doc: BattleDoc | null, removed?: string): void;
 }
 
-type Tab = 'Map' | 'Terrain' | 'Factions' | 'Units' | 'Regions';
+type Tab = 'Map' | 'Terrain' | 'Factions' | 'Units' | 'Build' | 'Regions';
+type Tool = (typeof WORK_KINDS)[number] | 'fort' | 'erase';
+const TOOLS: [Tool, string][] = [['wall', 'Stone wall'], ['palisade', 'Palisade'], ['gate', 'Gate'], ['sandbags', 'Sandbags'],
+  ['trench', 'Trench'], ['wire', 'Barbed wire'], ['fort', 'Fort'], ['erase', 'Erase']];
+const TOOL_COLOURS: Record<(typeof WORK_KINDS)[number], string> = {
+  wall: '#e8e2d0', palisade: '#b98345', gate: '#ffd24a', sandbags: '#d8c48c', trench: '#5b4630', wire: '#9aa0a8',
+};
+/** A gate is one piece of wall this long (metres). */
+const GATE = 16;
 type Brush = 'raise' | 'lower' | 'paint' | 'smooth';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -61,6 +69,8 @@ export class Editor {
   private selReg = -1;
   private selProv = -1;
   private faction = 0;
+  private tool: Tool = 'wall';
+  private fort = { size: 96, material: 'wall' as 'wall' | 'palisade', gate: 0, towers: true };
   /** Faction whose flag is being designed, or -1. */
   private flagOf = -1;
   private region = 0;
@@ -73,7 +83,7 @@ export class Editor {
   private terrain!: Terrain;
   private queue: Promise<void> = Promise.resolve();
   /** The pointer gesture in progress. */
-  private drag: { kind: 'paint' | 'reg' | 'prov'; moved: boolean; x: number; y: number } | null = null;
+  private drag: { kind: 'paint' | 'reg' | 'prov' | 'line'; moved: boolean; x: number; y: number; x2?: number; y2?: number } | null = null;
   private msg = el('div', { className: 'ed-msg' });
   private body = el('div', { className: 'ed-body' });
   private collapsed = false;
@@ -152,6 +162,7 @@ export class Editor {
   down(x: number, y: number): boolean {
     this.drag = null;
     if (this.tab === 'Terrain') this.drag = { kind: 'paint', moved: false, x, y };
+    else if (this.tab === 'Build' && this.tool !== 'fort' && this.tool !== 'erase') this.drag = { kind: 'line', moved: false, ...this.onMap(x, y) };
     else if (this.tab === 'Units' && !this.adding) {
       const r = this.regimentAt(x, y);
       if (r >= 0) { this.selReg = r; this.faction = this.doc.regiments[r].faction; this.drag = { kind: 'reg', moved: false, x, y }; this.build(); }
@@ -167,7 +178,10 @@ export class Editor {
     const d = this.drag;
     if (!d) return;
     d.moved = true;
-    if (d.kind === 'paint') {
+    if (d.kind === 'line') {
+      const p = this.onMap(x, y);
+      d.x2 = p.x; d.y2 = p.y;
+    } else if (d.kind === 'paint') {
       // Dab at even intervals along the stroke, however far apart the pointer events are.
       const gap = this.radius / 3, len = Math.hypot(x - d.x, y - d.y);
       for (let t = gap; t <= len; t += gap) this.dab(d.x + ((x - d.x) * t) / len, d.y + ((y - d.y) * t) / len);
@@ -186,7 +200,10 @@ export class Editor {
     const d = this.drag;
     this.drag = null;
     if (d) {
-      if (d.kind === 'paint') {
+      if (d.kind === 'line') {
+        if (d.moved) this.addLine(d.x, d.y, this.onMap(x, y));
+        else if (this.tool === 'gate') this.addLine(d.x - GATE / 2, d.y, { x: d.x + GATE / 2, y: d.y });
+      } else if (d.kind === 'paint') {
         this.dab(x, y);
         this.doc.h = Int16Array.from(this.sc.terrain.elevation, (v) => Math.round(v * 10));
         this.commit(false);
@@ -196,7 +213,10 @@ export class Editor {
     if (!tap || used) return;
     const g = grid(this.doc.size);
     if (x < 0 || y < 0 || x > g.width || y > g.height) return;
-    if (this.tab === 'Units') {
+    if (this.tab === 'Build') {
+      if (this.tool === 'fort') this.addFort(Math.round(x), Math.round(y));
+      else if (this.tool === 'erase') this.erase(x, y);
+    } else if (this.tab === 'Units') {
       if (this.adding) this.addRegiment(Math.round(x), Math.round(y));
       else if (this.selReg >= 0) { this.selReg = -1; this.build(); }
     } else if (this.tab === 'Regions') {
@@ -239,6 +259,88 @@ export class Editor {
       }
     }
     this.host.renderer.updateHeights();
+  }
+
+  /** A point snapped to the nearest end of an existing line (so walls join up), kept on the map. */
+  private onMap(x: number, y: number) {
+    const g = grid(this.doc.size), near = 14 / this.host.cam.zoom;
+    for (const w of this.doc.works ?? []) {
+      for (const [ex, ey] of [[w.x1, w.y1], [w.x2, w.y2]]) if (Math.hypot(ex - x, ey - y) < near) return { x: ex, y: ey };
+    }
+    return { x: Math.round(Math.min(g.width, Math.max(0, x))), y: Math.round(Math.min(g.height, Math.max(0, y))) };
+  }
+
+  private addLine(x1: number, y1: number, to: { x: number; y: number }) {
+    const kind = this.tool;
+    if (kind === 'fort' || kind === 'erase') return;
+    let x2 = to.x, y2 = to.y;
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    if (len < 2) return;
+    // A gate is always the same width: the drag only sets which way it runs.
+    if (kind === 'gate') { x2 = x1 + ((x2 - x1) / len) * GATE; y2 = y1 + ((y2 - y1) / len) * GATE; }
+    const g = grid(this.doc.size), cx = (v: number) => Math.round(Math.min(g.width, Math.max(0, v))), cy = (v: number) => Math.round(Math.min(g.height, Math.max(0, v)));
+    (this.doc.works ??= []).push({ kind, x1: cx(x1), y1: cy(y1), x2: cx(x2), y2: cy(y2) });
+    this.commit();
+  }
+
+  /** A square fort: four sides with a gate in one of them, and towers manned by the chosen faction. */
+  private addFort(x: number, y: number) {
+    const { size, material, gate, towers } = this.fort, h = size / 2, g = grid(this.doc.size);
+    if (x - h < 0 || y - h < 0 || x + h > g.width || y + h > g.height) { this.say('The fort would stick out over the edge of the map.'); return; }
+    const works = (this.doc.works ??= []);
+    // Sides in order east, south, west, north.
+    const corners = [[x + h, y - h], [x + h, y + h], [x - h, y + h], [x - h, y - h]];
+    corners.forEach(([x1, y1], side) => {
+      const [x2, y2] = corners[(side + 1) % 4];
+      if (side !== gate) { works.push({ kind: material, x1, y1, x2, y2 }); return; }
+      const ux = (x2 - x1) / size, uy = (y2 - y1) / size, a = (size - GATE) / 2, b = a + GATE;
+      works.push({ kind: material, x1, y1, x2: x1 + ux * a, y2: y1 + uy * a },
+        { kind: 'gate', x1: x1 + ux * a, y1: y1 + uy * a, x2: x1 + ux * b, y2: y1 + uy * b },
+        { kind: material, x1: x1 + ux * b, y1: y1 + uy * b, x2, y2 });
+    });
+    if (towers) {
+      for (const [tx, ty] of corners) {
+        this.doc.regiments.push({
+          name: 'Fort tower', faction: this.faction, unitType: 'tower', men: 1,
+          x: Math.round(tx + (x - tx) * 0.1), y: Math.round(ty + (y - ty) * 0.1),
+          facing: Math.round((Math.atan2(ty - y, tx - x) * 180) / Math.PI), width: 1, order: 'hold', formation: 'line', commander: '', delay: 0,
+        });
+      }
+    }
+    this.say('Now put your garrison inside (Units tab) and give it the order "hold" or "defend".');
+    this.commit();
+  }
+
+  private erase(x: number, y: number) {
+    const reach = Math.max(3, 14 / this.host.cam.zoom);
+    const works = this.doc.works ?? [];
+    for (let i = works.length - 1; i >= 0; i--) {
+      const w = works[i], dx = w.x2 - w.x1, dy = w.y2 - w.y1;
+      const t = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(x - w.x1 - dx * t, y - w.y1 - dy * t) < reach) { works.splice(i, 1); this.commit(); return; }
+    }
+  }
+
+  private buildPane(): Node[] {
+    const d = this.doc, f = this.fort, tool = this.tool;
+    const hint = tool === 'fort' ? 'Tap the map to drop a fort.'
+      : tool === 'erase' ? 'Tap a wall, trench or wire to remove it.'
+        : tool === 'gate' ? 'Tap for a gate, or drag to set which way it runs. Start at the end of a wall to join them.'
+          : 'Drag on the map to draw. Start at the end of another line to join them. Two fingers (or the mouse wheel) zoom.';
+    const out: Node[] = [
+      el('div', { className: 'ed-row' }, ...TOOLS.map(([t, text]) => button(text, () => { this.tool = t; this.say(''); this.build(); }, t === tool ? 'on' : ''))),
+      el('div', { className: 'ed-hint', textContent: hint }),
+    ];
+    if (tool === 'fort') {
+      out.push(
+        field('Width', select([64, 96, 144, 208].map((n) => [n, n + ' m'] as [number, string]), f.size, (v) => { f.size = v; })),
+        field('Walls', select<'wall' | 'palisade'>([['wall', 'Stone'], ['palisade', 'Timber palisade']], f.material, (v) => { f.material = v; })),
+        field('Gate faces', select([[0, 'East'], [1, 'South'], [2, 'West'], [3, 'North']] as [number, string][], f.gate, (v) => { f.gate = v; })),
+        field('Corner towers', select<number>([[1, 'Yes'], [0, 'No']], f.towers ? 1 : 0, (v) => { f.towers = !!v; })),
+        field('Garrison faction', select(d.factions.map((v, i) => [i, v.name] as [number, string]), this.faction, (v) => { this.faction = v; })));
+    }
+    out.push(el('div', { className: 'ed-hint', textContent: 'Bunkers, machine-gun nests, trebuchets and other machines are in the Units tab.' }));
+    return out;
   }
 
   private regimentAt(x: number, y: number): number {
@@ -306,6 +408,16 @@ export class Editor {
         ring(r.x, r.y, (i === this.selReg ? 14 : 8) * dpr, i === this.selReg ? '#fff' : this.doc.factions[r.faction].color);
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke();
       });
+    } else if (this.tab === 'Build') {
+      const line = (x1: number, y1: number, x2: number, y2: number, color: string) => {
+        ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(sx(x1), sy(y1)); ctx.lineTo(sx(x2), sy(y2)); ctx.stroke();
+      };
+      for (const w of this.doc.works ?? []) {
+        line(w.x1, w.y1, w.x2, w.y2, TOOL_COLOURS[w.kind]);
+        ring(w.x1, w.y1, 3 * dpr, '#2a1f17'); ring(w.x2, w.y2, 3 * dpr, '#2a1f17');
+      }
+      const d = this.drag;
+      if (d?.kind === 'line' && d.x2 !== undefined) line(d.x, d.y, d.x2, d.y2!, '#fff');
     } else if (this.tab === 'Regions') {
       ctx.font = `${13 * dpr}px system-ui`;
       ctx.textAlign = 'center';
@@ -323,7 +435,7 @@ export class Editor {
 
   private build() {
     const scroll = this.body.scrollTop;
-    const tabs = (['Map', 'Terrain', 'Factions', 'Units', 'Regions'] as Tab[]).map((t) =>
+    const tabs = (['Map', 'Terrain', 'Factions', 'Units', 'Build', 'Regions'] as Tab[]).map((t) =>
       button(t, () => { this.tab = t; this.flagOf = -1; this.adding = false; this.collapsed = false; this.say(''); this.build(); }, t === this.tab ? 'on' : ''));
     const bar = el('div', { className: 'ed-row' },
       button('▶ Play', () => this.play(), 'ed-play'),
@@ -334,7 +446,7 @@ export class Editor {
       button('✕', () => this.host.close()));
     const panes: Record<Tab, () => Node[]> = {
       Map: () => this.mapPane(), Terrain: () => this.terrainPane(), Factions: () => this.factionPane(),
-      Units: () => this.unitPane(), Regions: () => this.regionPane(),
+      Units: () => this.unitPane(), Build: () => this.buildPane(), Regions: () => this.regionPane(),
     };
     this.body.replaceChildren(...panes[this.tab]());
     this.body.classList.toggle('hidden', this.collapsed);
@@ -425,6 +537,10 @@ export class Editor {
     for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
       h[r * b.cols + c] = d.h[Math.round((r / (b.rows - 1)) * (a.rows - 1)) * a.cols + Math.round((c / (b.cols - 1)) * (a.cols - 1))];
     }
+    for (const w of d.works ?? []) {
+      w.x1 = Math.round((w.x1 * b.width) / a.width); w.x2 = Math.round((w.x2 * b.width) / a.width);
+      w.y1 = Math.round((w.y1 * b.height) / a.height); w.y2 = Math.round((w.y2 * b.height) / a.height);
+    }
     for (const p of [...d.regiments, ...d.provinces]) { p.x = Math.round((p.x * b.width) / a.width); p.y = Math.round((p.y * b.height) / a.height); }
     d.size = size;
     d.h = h;
@@ -492,7 +608,7 @@ export class Editor {
     const d = this.doc, sel = d.regiments[this.selReg];
     const units = Object.values(UNIT_TYPES).map((u) => [u.id, u.name] as [string, string]);
     const factions = d.factions.map((f, i) => [i, f.name] as [number, string]);
-    const men = (type: string) => (isGun(type) ? 'Guns' : 'Men');
+    const men = (type: string) => (UNIT_TYPES[type].static || UNIT_TYPES[type].siege ? 'How many' : isGun(type) ? 'Guns' : 'Men');
     const number = (v: number, min: number, max: number, set: (n: number) => void) =>
       input('number', v, (s) => { set(Math.round(Math.min(max, Math.max(min, +s || min)))); this.commit(); }, { min: String(min), max: String(max) });
     if (!sel) {

@@ -1,6 +1,7 @@
 import type { Formation, FactionDef, Order, RegimentDef, Scenario, UnitType } from './types';
 import { UNIT_TYPES } from './unitTypes';
 import { Terrain } from './terrain';
+import { WORK_STATS, WorkState } from './works';
 import { factionStats } from './view';
 import { gasDensity } from './gas';
 
@@ -14,7 +15,7 @@ export enum Ev {
 }
 
 /** Projectile kinds (World.pkind), also used by the renderer. */
-export enum PK { Arrow = 1, Javelin = 2, Stone = 3, Bullet = 4, Shell = 5, Gun = 6, Bomb = 7, TankShell = 8, Rocket = 9 }
+export enum PK { Arrow = 1, Javelin = 2, Stone = 3, Bullet = 4, Shell = 5, Gun = 6, Bomb = 7, TankShell = 8, Rocket = 9, Boulder = 10, Bolt = 11 }
 
 export const DT = 1 / 30;
 /** Units at least this heavy (kg, rider plus horse) can break thin ice. */
@@ -101,6 +102,10 @@ export interface Regiment {
   fleeIdx: number;
   /** Seconds a rifle regiment has spent in its firing position since its last order. */
   fireT: number;
+  /** The way to the enemy is shut by a wall or gate: the men hack at it. */
+  walled: boolean;
+  /** Seconds a siege tower has stood against a wall. */
+  dockT: number;
   /** Travel speed set by the current order (e.g. by railway), or 0 for the unit's own. */
   speedOverride: number;
   /** cos and sin of `facing`, cached for slotPos (recomputed when facing changes). */
@@ -213,6 +218,9 @@ export class World {
   /** Bit per side present (fighting or fleeing) in each coarse cell, and the cells set this step. */
   private cCols: number; private cRows: number; private coarse: Uint8Array; private coarseUsed: Int32Array; private coarseN = 0;
 
+  /** Largest body radius on this field (collision and hit searches must reach that far). */
+  private bigRadius = 1.1;
+
   constructor(scenario: Scenario, seed = 1) {
     this.scenario = scenario;
     this.rand = mulberry32(seed);
@@ -277,7 +285,7 @@ export class World {
         path: [], pathFor: null, pathT: 0, cav: 'approach', cavT: 0, cavHome: null, leader: null,
         commanderUnit: -1, charging: false, relievedBy: null, committed: false,
         form, formT: 0, slotFace: null, layoutN: def.count, threat: new Float32Array(4), surroundT: 0, flankPt: null, flankT: 0, fleePt: null, fleePath: [], fleeIdx: 0,
-        fireT: 0, speedOverride: 0, trigFor: NaN, cosF: 1, sinF: 0,
+        fireT: 0, walled: false, dockT: 0, speedOverride: 0, trigFor: NaN, cosF: 1, sinF: 0,
       };
       this.layout(r);
       this.regiments.push(r);
@@ -299,6 +307,7 @@ export class World {
         this.reg[u] = ri;
         this.type[u] = r.typeIndex;
         this.radius[u] = type.radius;
+        if (type.radius > this.bigRadius) this.bigRadius = type.radius;
         this.mass[u] = type.mass;
       }
       if (def.commander) {
@@ -447,7 +456,7 @@ export class World {
    * front if it can, so lines stay level). Skirmishers, followers, orbs and men passing through are left alone.
    */
   private separate(step: number) {
-    const apart = (r: Regiment) => r.alive > 0 && r.arrived && !r.routed && !r.surrendered && !r.leader && !r.type.flies
+    const apart = (r: Regiment) => !r.type.static && !r.type.siege && r.alive > 0 && r.arrived && !r.routed && !r.surrendered && !r.leader && !r.type.flies
       && r.form !== 'loose' && r.form !== 'orb' && r.form !== 'column' && r.order !== 'withdraw' && (!r.mounted || r.cav === 'approach');
     const half = (r: Regiment) => {
       const w = Math.max(1, Math.min(this.formWidth(r), r.layoutN));
@@ -480,7 +489,7 @@ export class World {
 
   /** Squeeze the formation where the ground is narrow (a pass, a shore). */
   private fitToTerrain(r: Regiment) {
-    if (r.form === 'orb' || r.type.flies) return;
+    if (r.form === 'orb' || r.type.flies || r.type.static || r.type.siege) return;
     const want = r.form === 'column' ? Math.min(r.def.width, r.mounted ? 4 : 8) : r.def.width;
     const full = want * r.spacing;
     const [left, right] = this.terrain.freeSpan(r.ax, r.ay, r.facing, full / 2 + 4);
@@ -751,6 +760,8 @@ export class World {
         continue;
       }
 
+      if (r.type.static) continue; // structures stay where they were built
+      if (r.walled) this.hackWall(r);
       if (best && !r.triggered && tdist < 50) r.triggered = true;
       if (this.lull > 30 && t > 40 && r.order === 'hold') r.triggered = true;
       const started = t >= (r.def.delay ?? 0);
@@ -771,6 +782,7 @@ export class World {
       r.charging = false;
       r.formT += DT;
       if (r.flankT > 0) r.flankT -= DT;
+      if (r.type.siege) { this.siegeMove(r, best, tdist); continue; }
       this.chooseFormation(r, best, tdist, contact);
       if (r.form === 'orb' && r.def.formation !== 'orb') { if (best) this.turnTo(r, best.cx, best.cy); continue; } // stand and fight all round
 
@@ -1010,7 +1022,16 @@ export class World {
     r.pathT -= DT;
     const moved = !r.pathFor || Math.hypot(r.pathFor.x - tx, r.pathFor.y - ty) > 15;
     if (r.pathT <= 0 || moved) {
-      r.path = this.terrain.findPath(r.ax, r.ay, tx, ty) ?? [{ x: tx, y: ty }];
+      const path = this.terrain.findPath(r.ax, r.ay, tx, ty), works = this.terrain.works;
+      r.path = path ?? [{ x: tx, y: ty }];
+      r.walled = false;
+      // Shut out: make for the wall or gate in the way and break it down.
+      const shut = !path && works.any ? works.between(r.ax, r.ay, tx, ty) : -1;
+      if (shut >= 0) {
+        const [mx, my] = works.mid(shut), d = Math.hypot(mx - r.ax, my - r.ay) || 1, back = Math.min(d, 5);
+        r.path = [{ x: mx - ((mx - r.ax) / d) * back, y: my - ((my - r.ay) / d) * back }];
+        r.walled = r.order === 'advance' || r.order === 'charge';
+      }
       r.pathFor = { x: tx, y: ty };
       r.pathT = 2 + this.rand();
     }
@@ -1041,6 +1062,131 @@ export class World {
     r.ax += (r.cx - r.ax) * 0.05; r.ay += (r.cy - r.ay) * 0.05;
     r.pathT = 0;
     return false;
+  }
+
+  /** Men at a wall or gate chop, pry and climb at it: quick on timber, hopeless on stone. */
+  private hackWall(r: Regiment) {
+    const works = this.terrain.works, near = works.near(r.ax, r.ay);
+    if (!near || (r.order !== 'advance' && r.order !== 'charge')) { r.walled = false; return; }
+    for (const i of near) {
+      const [mx, my] = works.mid(i);
+      if (!works.standing(i) || Math.hypot(mx - r.ax, my - r.ay) > 14) continue;
+      const men = Math.min(30, r.alive);
+      this.damageWork(i, men * r.type.meleeDamage * WORK_STATS[works.pieces[i].kind].hack * DT);
+      return;
+    }
+  }
+
+  private damageWork(i: number, amount: number) {
+    const works = this.terrain.works, p = works.pieces[i];
+    if (!works.standing(i)) return;
+    p.hp -= amount;
+    if (p.hp > 0) return;
+    this.terrain.openWork(i, WorkState.Breached);
+    const [x, y] = works.mid(i);
+    this.puff(x, y, 5);
+    this.emit(Ev.Shell, x, y);
+    this.messages.push(p.kind === 'gate' ? 'The gate is broken!' : p.kind === 'wall' ? 'The wall is breached!' : 'The palisade is broken through!');
+  }
+
+  /** Siege machines: rams and towers head for the wall in the way; engines roll up until they are in range. */
+  private siegeMove(r: Regiment, best: Regiment | null, tdist: number) {
+    const works = this.terrain.works, kind = r.type.siege;
+    if (r.order === 'withdraw') { if (r.waypoint) this.march(r, r.waypoint.x, r.waypoint.y, 1, 0); return; }
+    if (r.waypoint && !r.reachedWaypoint) { r.reachedWaypoint = this.march(r, r.waypoint.x, r.waypoint.y, 1, 0); return; }
+    if (!best || (r.order !== 'advance' && r.order !== 'charge')) return;
+    let w = works.any ? works.between(r.ax, r.ay, best.cx, best.cy) : -1;
+    if (kind === 'boulder' || kind === 'bolt') {
+      // Shoot from well inside range; walls in the way are themselves the target.
+      const range = r.type.ranged!.range;
+      const dist = w >= 0 ? Math.hypot(works.mid(w)[0] - r.ax, works.mid(w)[1] - r.ay) : tdist;
+      if (dist > range * 0.8) this.march(r, best.cx, best.cy, 1, range * 0.7);
+      else this.turnTo(r, best.cx, best.cy);
+      return;
+    }
+    if (w < 0) { if (tdist > 30) this.march(r, best.cx, best.cy, 1, 25); return; }
+    if (kind === 'ram') {
+      // A ram goes for a gate if there is one close by.
+      const [wx, wy] = works.mid(w);
+      let bd = 90;
+      works.pieces.forEach((p, i) => {
+        const [mx, my] = works.mid(i), d = Math.hypot(mx - wx, my - wy);
+        if (p.kind === 'gate' && works.standing(i) && d < bd) { bd = d; w = i; }
+      });
+    }
+    const [mx, my] = works.mid(w), d = Math.hypot(mx - r.ax, my - r.ay) || 1;
+    const stop = r.type.radius + 1.8;
+    if (d > 18) { this.march(r, mx - ((mx - r.ax) / d) * 14, my - ((my - r.ay) / d) * 14, 1, 0); return; }
+    this.turnTo(r, mx, my);
+    if (d > stop) {
+      const s = Math.min(d - stop, r.type.speed * DT);
+      r.ax += ((mx - r.ax) / d) * s; r.ay += ((my - r.ay) / d) * s;
+    }
+    if (d > stop + 1 || !r.units.some((u) => this.state[u] === State.Active && Math.hypot(this.x[u] - mx, this.y[u] - my) < stop + 3)) return;
+    if (kind === 'ram') {
+      this.damageWork(w, 40 * DT);
+      if (Math.floor(this.time / 2) !== Math.floor((this.time - DT) / 2)) this.emit(Ev.HitBlock, mx, my);
+    } else if ((r.dockT += DT) > 6) {
+      r.dockT = 0;
+      this.terrain.openWork(w, WorkState.Bridged);
+      this.messages.push('A siege tower drops its bridge onto the wall!');
+    }
+  }
+
+  /**
+   * One structure or siege machine: returns where its crew wants to drive it, and shoots when loaded. Embrasures
+   * only cover their arc; stone throwers aim at a wall standing between them and the enemy before anything else.
+   */
+  private machine(i: number, r: Regiment, ut: UnitType, started: boolean): [number, number] {
+    let dvx = 0, dvy = 0;
+    if (!ut.static) {
+      const [sx, sy] = this.slotPos(r, this.slot[i]);
+      const dx = sx - this.x[i], dy = sy - this.y[i], d = Math.hypot(dx, dy);
+      if (d > 0.3) { dvx = dx / d; dvy = dy / d; this.facing[i] += wrapAngle(Math.atan2(dy, dx) - this.facing[i]) * 0.05; }
+      else this.facing[i] += wrapAngle(r.facing - this.facing[i]) * 0.05;
+    }
+    const rg = ut.ranged;
+    if (!rg || !started || this.rcd[i] > 0 || this.ammo[i] <= 0 || r.order === 'withdraw' || r.order === 'surrender') return [dvx, dvy];
+    const x = this.x[i], y = this.y[i], rk = this.rangeK, min = (ut.minRange ?? 3) * rk;
+    const covers = (tx: number, ty: number) => ut.arc === undefined || Math.abs(wrapAngle(Math.atan2(ty - y, tx - x) - r.def.facing)) <= ut.arc;
+    const inReach = (tx: number, ty: number) => { const d = Math.hypot(tx - x, ty - y); return d >= min && d <= rg.range && covers(tx, ty); };
+    const shoot = (tx: number, ty: number) => {
+      const kind = ut.siege === 'boulder' ? PK.Boulder : ut.siege === 'bolt' ? PK.Bolt : ut.weapon === 'rifle' ? PK.Bullet : PK.Arrow;
+      this.fire(i, tx, ty, rg.damage, rg.spread, rg.range, kind);
+      this.ammo[i]--;
+      this.rcd[i] = rg.cooldown * (0.8 + this.rand() * 0.4);
+      this.facing[i] = Math.atan2(ty - y, tx - x);
+    };
+    // The nearest enemy regiment we can bear on.
+    let foe: Regiment | null = null, bd = Infinity;
+    for (const o of this.regiments) {
+      if (o.side === r.side || !o.alive || o.routed || o.surrendered || !o.arrived || o.type.flies) continue;
+      const d = Math.hypot(o.cx - x, o.cy - y);
+      if (d < bd && d <= rg.range + 30 * rk && covers(o.cx, o.cy)) { bd = d; foe = o; }
+    }
+    const works = this.terrain.works;
+    if (ut.siege === 'boulder' && works.any && r.target) {
+      const w = works.between(x, y, r.target.cx, r.target.cy);
+      if (w >= 0 && inReach(...works.mid(w))) { shoot(...works.mid(w)); return [dvx, dvy]; }
+    }
+    if (foe) {
+      for (let tries = 0; tries < 6; tries++) {
+        const pick = foe.units[(this.rand() * foe.units.length) | 0];
+        if (!this.live(pick) || !inReach(this.x[pick], this.y[pick])) continue;
+        if (ut.siege !== 'boulder' && this.friendNear(this.x[pick], this.y[pick], r.side, Math.max(0.6, 4 * rk))) continue;
+        shoot(this.x[pick], this.y[pick]);
+        return [dvx, dvy];
+      }
+    }
+    this.rcd[i] = 0.5; // nothing in sight: look again shortly
+    return [dvx, dvy];
+  }
+
+  /** How much of a blow gets through a structure's armour plate, timber or masonry. */
+  private structureFactor(tt: UnitType, missile: boolean, weapon: string) {
+    if (!tt.fortified) return 1;
+    if (!missile) return tt.fortified[1];
+    return weapon === 'cannon' ? 1 : tt.fortified[0];
   }
 
   private rout(r: Regiment) {
@@ -1114,6 +1260,14 @@ export class World {
 
   private damage(target: number, amount: number, fromX: number, fromY: number, missile: boolean, attackerWeapon: string) {
     const tt = this.typeList[this.type[target]];
+    const works = this.terrain.works;
+    if (works.any) {
+      if (!missile && works.blocks(this.x[target], this.y[target], fromX, fromY)) return; // no striking through walls
+      // Men close behind a wall are mostly hidden from shots coming over it.
+      const dx = fromX - this.x[target], dy = fromY - this.y[target], d = Math.hypot(dx, dy) || 1, k = Math.min(1, 6 / d);
+      if (missile && !tt.static && works.blocks(this.x[target], this.y[target], this.x[target] + dx * k, this.y[target] + dy * k)) amount *= 0.25;
+    }
+    amount *= this.structureFactor(tt, missile, attackerWeapon);
     let red = tt.armour;
     const ax = fromX - this.x[target], ay = fromY - this.y[target];
     const fx = Math.cos(this.facing[target]), fy = Math.sin(this.facing[target]);
@@ -1175,9 +1329,10 @@ export class World {
     this.px0[k] = this.x[i]; this.py0[k] = this.y[i];
     this.px1[k] = tx + Math.cos(a) * rr; this.py1[k] = ty + Math.sin(a) * rr;
     this.pt[k] = 0;
-    this.pdur[k] = kind === PK.Bullet ? 0.05 + d / 420 : kind === PK.TankShell ? 0.15 + d / 900 : kind === PK.Rocket ? 1 + d / 200 : kind === PK.Shell ? 0.8 + d / 260 : 0.5 + d / (kind === 2 ? 22 : kind === 3 ? 35 : 45);
+    this.pdur[k] = kind === PK.Bullet ? 0.05 + d / 420 : kind === PK.TankShell ? 0.15 + d / 900 : kind === PK.Rocket ? 1 + d / 200 : kind === PK.Shell ? 0.8 + d / 260 : kind === PK.Boulder ? 1.2 + d / 70 : kind === PK.Bolt ? 0.1 + d / 110 : 0.5 + d / (kind === 2 ? 22 : kind === 3 ? 35 : 45);
     const ut = this.typeList[this.type[i]];
     this.pdmg[k] = dmg; this.pside[k] = this.side[i]; this.pkind[k] = kind; this.pblast[k] = ut.ranged?.blast ?? 0;
+    if (kind === PK.Boulder || kind === PK.Bolt) { this.emit(kind === PK.Boulder ? Ev.Sling : Ev.Crossbow, this.x[i], this.y[i]); return; }
     if (kind === PK.TankShell || kind === PK.Rocket) {
       const a0 = Math.atan2(ty - this.y[i], tx - this.x[i]);
       this.puff(this.x[i] + Math.cos(a0) * 2.5, this.y[i] + Math.sin(a0) * 2.5, 1.6);
@@ -1236,8 +1391,16 @@ export class World {
     this.emit(Ev.Shell, x, y);
     this.puff(x, y, fire ? -fire : blast * 0.55); // a negative size is an air strike: flame, then dust
     const { rCols, rRows, cellStart, cellItems, cellKey } = this;
-    const x0 = Math.max(0, ((x - blast) / GRID) | 0), x1 = Math.min(rCols - 1, ((x + blast) / GRID) | 0);
-    const y0 = Math.max(0, ((y - blast) / GRID) | 0), y1 = Math.min(rRows - 1, ((y + blast) / GRID) | 0);
+    const works = this.terrain.works;
+    for (const i of works.any ? works.near(x, y) ?? [] : []) {
+      const p = works.pieces[i], wx = p.x2 - p.x1, wy = p.y2 - p.y1;
+      const t = Math.max(0, Math.min(1, ((x - p.x1) * wx + (y - p.y1) * wy) / (wx * wx + wy * wy)));
+      if (Math.hypot(x - p.x1 - wx * t, y - p.y1 - wy * t) < blast + 2) this.damageWork(i, dmg * 1.5);
+    }
+    // Structures count from their edge, not their middle.
+    const big = this.bigRadius > 1.1 ? this.bigRadius - 0.45 : 0, sweep = blast + big;
+    const x0 = Math.max(0, ((x - sweep) / GRID) | 0), x1 = Math.min(rCols - 1, ((x + sweep) / GRID) | 0);
+    const y0 = Math.max(0, ((y - sweep) / GRID) | 0), y1 = Math.min(rRows - 1, ((y + sweep) / GRID) | 0);
     const hit: number[] = [];
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
       const key = cy * rCols + cx, c = this.bucket(cx, cy);
@@ -1245,11 +1408,12 @@ export class World {
         const j = cellItems[q];
         if (cellKey[j] !== key) continue;
         if (this.side[j] === side || !this.live(j)) continue;
-        if ((this.x[j] - x) ** 2 + (this.y[j] - y) ** 2 < blast * blast) hit.push(j);
+        const reach = blast + (this.radius[j] > 1.1 ? this.radius[j] - 0.45 : 0);
+        if ((this.x[j] - x) ** 2 + (this.y[j] - y) ** 2 < reach * reach) hit.push(j);
       }
     }
     for (const j of hit) {
-      const f = 1 - Math.hypot(this.x[j] - x, this.y[j] - y) / blast;
+      const f = 1 - Math.max(0, Math.hypot(this.x[j] - x, this.y[j] - y) - (this.radius[j] > 1.1 ? this.radius[j] - 0.45 : 0)) / blast;
       if (this.live(j)) this.damage(j, dmg * (0.35 + 0.65 * f), fromX, fromY, true, 'cannon');
     }
   }
@@ -1262,11 +1426,13 @@ export class World {
         const x = this.px1[k], y = this.py1[k], side = this.pside[k];
         const air = this.pkind[k] === PK.Gun ? 2.5 : this.pkind[k] === PK.Bomb ? 6 : 0;
         const pk = this.pkind[k], flame = air || (pk === PK.TankShell ? 1.8 : pk === PK.Rocket ? 3.5 : 0);
+        if (pk === PK.Boulder) { this.burst(x, y, side, this.pdmg[k], this.pblast[k], this.px0[k], this.py0[k]); continue; }
         if ((pk === PK.Shell || pk === PK.TankShell || pk === PK.Rocket || air) && this.pblast[k] > 0) { this.burst(x, y, side, this.pdmg[k], this.pblast[k], this.px0[k], this.py0[k], flame); continue; }
         let best = -1, bd = Infinity;
         const { rCols, rRows, cellStart, cellItems, cellKey } = this;
-        const cx0 = Math.max(0, ((x - 1.2) / GRID) | 0), cx1 = Math.min(rCols - 1, ((x + 1.2) / GRID) | 0);
-        const cy0 = Math.max(0, ((y - 1.2) / GRID) | 0), cy1 = Math.min(rRows - 1, ((y + 1.2) / GRID) | 0);
+        const hr = this.bigRadius > 1.1 ? this.bigRadius + 0.25 : 1.2;
+        const cx0 = Math.max(0, ((x - hr) / GRID) | 0), cx1 = Math.min(rCols - 1, ((x + hr) / GRID) | 0);
+        const cy0 = Math.max(0, ((y - hr) / GRID) | 0), cy1 = Math.min(rRows - 1, ((y + hr) / GRID) | 0);
         for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
           const key = cy * rCols + cx, c = this.bucket(cx, cy);
           for (let q = cellStart[c]; q < cellStart[c + 1]; q++) {
@@ -1405,6 +1571,9 @@ export class World {
         const mvx = this.vx[i] + dvx, mvy = this.vy[i] + dvy;
         if (mvx * mvx + mvy * mvy > 0.04) this.facing[i] += wrapAngle(Math.atan2(mvy, mvx) - this.facing[i]) * 0.15;
         if (this.x[i] < 2 || this.y[i] < 2 || this.x[i] > W - 2 || this.y[i] > H - 2) { this.state[i] = State.Fled; continue; }
+      } else if (ut.static || ut.siege) {
+        this.tgt[i] = -1;
+        [dvx, dvy] = this.machine(i, r, ut, started);
       } else {
         // How eager this soldier is to break ranks and fight.
         const inForm = r.form !== 'loose' && !r.mounted;
@@ -1528,7 +1697,15 @@ export class World {
         else if (tr.isWater(this.x[i], this.y[i])) speed *= 0.45;
         if (tr.inWire(this.x[i], this.y[i])) speed *= 0.4;
       }
-      const accel = 6 / ut.mass;
+      // Cut off from his place by a wall: go round by the nearest way through.
+      if ((dvx || dvy) && tr.works.any && tr.works.blocks(this.x[i], this.y[i], this.x[i] + dvx * 3.5, this.y[i] + dvy * 3.5)) {
+        const gap = tr.works.gap(this.x[i], this.y[i], 80);
+        if (gap) {
+          const gx = gap[0] - this.x[i], gy = gap[1] - this.y[i], gl = Math.hypot(gx, gy) || 1;
+          dvx = gx / gl; dvy = gy / gl;
+        }
+      }
+      const accel = ut.siege ? 1 : 6 / ut.mass;
       const k = Math.min(1, accel * DT * (r.mounted ? 1.5 : 1));
       this.vx[i] += (dvx * speed - this.vx[i]) * k;
       this.vy[i] += (dvy * speed - this.vy[i]) * k;
@@ -1562,7 +1739,8 @@ export class World {
       const xi = X[i], yi = Y[i];
       let nx = xi + VX[i] * DT, ny = yi + VY[i] * DT;
       if (this.typeList[this.type[i]].flies) { X[i] = Math.min(W, Math.max(0, nx)); Y[i] = Math.min(H, Math.max(0, ny)); continue; }
-      const q = ri + 1.1;
+      if (this.typeList[this.type[i]].static) continue;
+      const q = ri + this.bigRadius;
       const x0 = Math.max(0, ((nx - q) / GRID) | 0), x1 = Math.min(rCols - 1, ((nx + q) / GRID) | 0);
       const y0 = Math.max(0, ((ny - q) / GRID) | 0), y1 = Math.min(rRows - 1, ((ny + q) / GRID) | 0);
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
@@ -1588,6 +1766,17 @@ export class World {
         const dx = nx - cx, dy = ny - cy, d = Math.hypot(dx, dy), min = ri + 0.7;
         if (d < min) {
           // Push back to the side the unit came from.
+          const sx = xi - cx, sy = yi - cy, sl = Math.hypot(sx, sy) || 1;
+          nx = cx + (sx / sl) * min; ny = cy + (sy / sl) * min;
+        }
+      }
+      for (const wi of tr.works.any ? tr.works.near(nx, ny) ?? [] : []) {
+        if (!tr.works.standing(wi)) continue;
+        const p = tr.works.pieces[wi], wx = p.x2 - p.x1, wy = p.y2 - p.y1;
+        const tt = Math.max(0, Math.min(1, ((nx - p.x1) * wx + (ny - p.y1) * wy) / (wx * wx + wy * wy)));
+        const cx = p.x1 + wx * tt, cy = p.y1 + wy * tt;
+        const d = Math.hypot(nx - cx, ny - cy), min = ri + WORK_STATS[p.kind].width / 2;
+        if (d < min) {
           const sx = xi - cx, sy = yi - cy, sl = Math.hypot(sx, sy) || 1;
           nx = cx + (sx / sl) * min; ny = cy + (sy / sl) * min;
         }
@@ -1647,6 +1836,7 @@ export class World {
     const fighting = new Set<number>();
     for (const r of this.regiments) {
       if (r.surrendered || r.routed || r.type.flies) continue;
+      if (r.type.siege && !r.type.ranged) continue; // a ram alone cannot hold the field
       if (!r.arrived || r.alive > 0) {
         // A regiment that has left the field no longer counts.
         if (r.arrived && !r.units.some((u) => this.live(u))) continue;
