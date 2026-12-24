@@ -1188,7 +1188,7 @@ export class World {
     const works = this.terrain.works;
     if (ut.siege === 'boulder' && works.any && r.target) {
       const w = works.between(x, y, r.target.cx, r.target.cy);
-      if (w >= 0 && inReach(...works.mid(w))) { shoot(...works.mid(w)); return [dvx, dvy]; }
+      if (w >= 0 && works.pieces[w].side !== r.side && inReach(...works.mid(w))) { shoot(...works.mid(w)); return [dvx, dvy]; }
     }
     if (foe) {
       for (let tries = 0; tries < 6; tries++) {
@@ -1480,6 +1480,7 @@ export class World {
     const works = this.terrain.works;
     for (const i of works.any ? works.near(x, y) ?? [] : []) {
       const p = works.pieces[i], wx = p.x2 - p.x1, wy = p.y2 - p.y1;
+      if (p.side === side) continue;
       const t = Math.max(0, Math.min(1, ((x - p.x1) * wx + (y - p.y1) * wy) / (wx * wx + wy * wy)));
       if (Math.hypot(x - p.x1 - wx * t, y - p.y1 - wy * t) < blast + 2) this.damageWork(i, dmg * 1.5);
     }

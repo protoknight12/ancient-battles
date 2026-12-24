@@ -142,7 +142,9 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Lines** (`TerrainDef.works`, `sim/works.ts`): stone wall, palisade, gate. Cut into pieces of at most 16 m with their own hit points; a fallen piece opens a way (nav grid is rebuilt). Men can't walk or strike through a standing piece, and are hard to hit close behind one. Infantry that find no way to the enemy hack at the piece in the way: quick on gates and palisades, very slow on stone. `TerrainDef.sandbags` is cover like a trench. The older `terrain.walls` stay indestructible.
 - **Units** (`static`, `siege`, `fortified`, `arc`, `minRange` on `UnitType`): bunker, MG bunker, MG nest, archer tower, trebuchet, catapult, ballista, battering ram, siege tower. One circle is one structure or machine (`crewServed`). Their AI is `World.machine` (aim and fire) and `World.siegeMove` (rams go for the gate, towers bridge the wall after 6 s, stone throwers aim at a wall in the way first).
 - **Damage** (`World.structureHit`): `fortified` is [arrows and bullets, melee]. Small arms rarely do anything; a few shells, bombs or boulders wreck a structure.
-- Not done: no premade battle uses them yet, no ladders, no fire, gates can't be opened by their defenders, and a breach made by a siege tower counts for both sides.
+- A work can name the `side` that holds it (that side's stone throwers neither aim at it nor damage it) and its own `hp`.
+- Used by the `jerusalem` battle. Bunkers and machine-gun nests are not in any premade battle yet.
+- Not done: no ladders, no fire, gates can't be opened by their defenders, and a breach made by a siege tower counts for both sides.
 
 ## Swapping assets
 
@@ -160,6 +162,7 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 | `thermopylae-1` | Thermopylae, days 1–2 | 2 men (5 as authored) | The Greeks hold until the time limit. The Medes and Cissians leave the field, and the Immortals lose about 70% and withdraw. |
 | `thermopylae-3` | Thermopylae, last stand | 2 men (4 authored) | The Persians win by about 480 s. Leonidas falls, the Thebans surrender, and the Spartans die under the arrows. |
 | `salamis` | Salamis, Sept 480 BC | 1 ship (Psyttaleia: 2 men) | The Greeks win at nightfall (620 s). About 100 Greek ships sunk or taken and 210 Persian, the rest of the King's fleet partly in flight. The Psyttaleia garrison is wiped out. |
+| `jerusalem` | Storming of Jerusalem, 13-15 July 1099 | 5 men (1 per engine) | The crusaders win by 640-720 s. The ram opens the outer wall, the north towers bridge at about 280 s, a south tower or ram gets in by about 370 s. About 1,600-2,000 crusaders and 3,500-4,200 defenders lost. No commander dies. Raymond's tower is often wrecked. |
 | `ice` | Battle on the Ice, 1242 | 1 man (2 authored) | The Rus win by about 440 s after the flank charges at 200 and 212 s. No one drowns. |
 | `ice-legend` | Battle on the Ice, legend | 1 man (2 authored) | As above, plus about 140 crusaders drowned. Almost no Rus drown. |
 | `desert-sabre` | Desert Sabre, 24-28 Feb 1991 | 100 men | Coalition wins at the ceasefire (400 s). Few coalition losses (about 800); most Iraqi infantry surrenders. |
@@ -175,6 +178,11 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-24: Jerusalem 1099, the siege showcase
+- Boyan asked for battles that show the new siege machines and structures. New battle `jerusalem` (`src/scenarios/jerusalem.ts`): stone walls and gates, an outer wall, two siege towers and a small third one, a ram, mangonels on both sides and wall turrets. New units `crusader-knight`, `crusader-foot`, `fatimid-infantry`, `fatimid-archer`, `fatimid-cavalry`; flags `lorraine`, `toulouse`, `normandy-flanders`, `tancred`, `fatimid` (heraldry is later than 1099, so stand-ins). Terrain box `jerusalem` in `build_terrain.py` (the surface model is smoothed to lose the modern city).
+- `WorkDef` gained `side` and `hp` (see Structures). No other battle uses works, so their behaviour is unchanged. The battle creator does not set either yet.
+- History: worldhistory.org article 1254 and the Wikiwand article on the 1099 massacre; numbers and positions as in the battle's `notes`.
 
 ### 2026-12-24: Salamis and naval combat
 - Boyan left the choice of battle and new mechanic to Claude for the holidays. New battle `salamis` (366 Greek and 650 Persian triremes on real GLO-30 terrain, 8 m cells, modern harbour piers removed) and ships: see "Naval combat". New flags `athens.svg`, `aegina.svg`.

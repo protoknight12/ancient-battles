@@ -10,6 +10,7 @@ Tiles (free, no account): https://copernicus-dem-30m.s3.amazonaws.com/
   Copernicus_DSM_COG_10_N53_00_E022_00_DEM.tif  (Osowiec)
   Copernicus_DSM_COG_10_N42_00_E022_00_DEM.tif and ..._N42_00_E023_00_DEM.tif  (Slivnitsa)
   Copernicus_DSM_COG_10_N42_00_E025_00_DEM.tif  (Shipka Pass)
+  Copernicus_DSM_COG_10_N31_00_E035_00_DEM.tif  (Jerusalem)
 The 1885 campaign map uses the coarser GLO-90 tiles (https://copernicus-dem-90m.s3.amazonaws.com/):
   Copernicus_DSM_COG_30_N{41,42,43}_00_E{022,023,024,025}_00_DEM.tif
 Pass the names of the maps to build after the folder to build only some, e.g.
@@ -212,7 +213,19 @@ def salamis(folder, out_dir):
     h = ndimage.gaussian_filter(h, 0.6)
     save(out_dir, "salamis", h, w, ht, 0.0, {"box": box})
 
-MAPS = {"salamis": salamis, "shipka": shipka, "osowiec": osowiec, "desertsabre": desertsabre, "thermopylae": thermopylae, "peipus": peipus, "slivnitsa": slivnitsa, "campaign1885": campaign1885}
+def jerusalem(folder, out_dir):
+    """Jerusalem, 15 July 1099: the walled city, Mount Zion to the south, the Kidron valley and the Mount of Olives
+    to the east. 4 m cells, about 2.8 x 2.4 km. The modern DEM is a surface model with today's buildings in it,
+    so it is smoothed hard (about 10 m) to leave only the hills and valleys."""
+    tile = load_tile(folder, 31, 35)
+    box = dict(lat0=31.7665, lat1=31.7885, lon0=35.218, lon1=35.248)
+    h, w, ht = resample(tile, 31, 35, **box)
+    h = ndimage.gaussian_filter(h, 2.5)
+    h += detail(h.shape, 6, 0.5)
+    h = ndimage.gaussian_filter(h, 0.6)
+    save(out_dir, "jerusalem", h, w, ht, -100.0, {"box": box})
+
+MAPS = {"jerusalem": jerusalem, "salamis": salamis, "shipka": shipka, "osowiec": osowiec, "desertsabre": desertsabre, "thermopylae": thermopylae, "peipus": peipus, "slivnitsa": slivnitsa, "campaign1885": campaign1885}
 
 if __name__ == "__main__":
     folder = sys.argv[1] if len(sys.argv) > 1 else "."

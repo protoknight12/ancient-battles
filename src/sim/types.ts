@@ -4,7 +4,13 @@ export type Weapon = 'spear' | 'sword' | 'axe' | 'bow' | 'crossbow' | 'sling' | 
 
 /** A breakable fortification drawn as a line (sim/works.ts). */
 export type WorkKind = 'wall' | 'palisade' | 'gate';
-export interface WorkDef { kind: WorkKind; x1: number; y1: number; x2: number; y2: number }
+export interface WorkDef {
+  kind: WorkKind; x1: number; y1: number; x2: number; y2: number;
+  /** Side that holds it: that side's stone throwers never aim at it or damage it. */
+  side?: number;
+  /** Hit points of each piece, if stronger or weaker than usual for its kind. */
+  hp?: number;
+}
 export type Shield = 'none' | 'round' | 'large-round' | 'wicker' | 'kite' | 'heater';
 export type Mount = 'none' | 'horse' | 'armoured-horse' | 'camel' | 'elephant';
 
