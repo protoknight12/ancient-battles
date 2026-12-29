@@ -281,7 +281,7 @@ export async function thermopylaeDay3(): Promise<Scenario> {
     // The arrows that finished them (7.225).
     damageFactor: 2.5,
     // The fight is over long before this; it only stops a few cut-off men from dragging it out.
-    timeLimit: { seconds: 560, winner: 1, text: 'The last Greeks have been overrun, and the pass is open.' },
+    timeLimit: { seconds: 560, winner: 1, enemyBelow: 0.3, text: 'The last Greeks have been overrun, and the pass is open.' },
     armies: [
       { side: 0, name: 'Greek rearguard', commander: 'Leonidas' },
       { side: 1, name: 'Army of Xerxes', commander: 'Xerxes I' },

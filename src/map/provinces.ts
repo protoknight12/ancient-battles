@@ -12,6 +12,8 @@ import type { ProvinceMapDef } from '../sim/types';
 import type { Terrain } from '../sim/terrain';
 
 export const MAX_PROVINCES = 64;
+/** Cells along each side of the grid of nearest seeds (Provinces.near). */
+export const NEAR = 256;
 /** Size of the noise features that bend the borders, in metres. */
 const WARP_SCALE = 160;
 
@@ -51,6 +53,11 @@ export class Provinces {
   readonly def: ProvinceMapDef;
   /** Uniform block for the shader: meta (count, wiggle, scale, 0) then x, y, region, water per seed. */
   readonly gpuData = new Float32Array(4 + MAX_PROVINCES * 4);
+  /**
+   * Which seeds can matter in each cell of a coarse grid: the 4 nearest of the land and then of the water, as rgba bytes
+   * (255 = none), two rows of `NEAR` per map row. Saves the shader from trying all 64 for every pixel.
+   */
+  readonly near = new Uint8Array(NEAR * NEAR * 2 * 4).fill(255);
   readonly regionOf: number[];
   readonly water: boolean[];
   labels: RegionLabel[] = [];
@@ -71,7 +78,27 @@ export class Provinces {
     def.provinces.forEach((p, i) => {
       g.set([p.x, p.y, this.regionOf[i], this.water[i] ? 1 : 0], 4 + i * 4);
     });
+    this.buildNear();
     this.buildLabels();
+  }
+
+  private buildNear() {
+    const t = this.terrain.def, ps = this.def.provinces;
+    const d = new Float64Array(ps.length);
+    for (let r = 0; r < NEAR; r++) for (let c = 0; c < NEAR; c++) {
+      const [x, y] = this.warp(((c + 0.5) / NEAR) * t.width, ((r + 0.5) / NEAR) * t.height);
+      ps.forEach((p, i) => { d[i] = (x - p.x) ** 2 + (y - p.y) ** 2; });
+      for (const water of [false, true]) {
+        const best: number[] = [];
+        for (let i = 0; i < ps.length; i++) {
+          if (this.water[i] !== water) continue;
+          let k = best.length;
+          while (k > 0 && d[best[k - 1]] > d[i]) k--;
+          if (k < 4) { best.splice(k, 0, i); if (best.length > 4) best.pop(); }
+        }
+        this.near.set(best, ((r * 2 + (water ? 1 : 0)) * NEAR + c) * 4);
+      }
+    }
   }
 
   private warp(x: number, y: number): [number, number] {

@@ -19,7 +19,12 @@ export interface Emblem {
 export interface FlagDesign { layout: (typeof LAYOUTS)[number]; colors: string[]; emblems: Emblem[] }
 
 export const newDesign = (): FlagDesign => ({ layout: 'plain', colors: [TINT, '#f6f2e6', '#2a1f17'], emblems: [] });
-export const newEmblem = (): Emblem => ({ shape: 'star', text: 'A', x: 75, y: 50, size: 40, rot: 0, color: '#f0c040' });
+/** A new emblem in the middle, or in the first free spot beside the others. */
+export function newEmblem(others: Emblem[] = []): Emblem {
+  const spots = [[75, 50], [30, 50], [120, 50], [30, 25], [120, 25], [30, 75], [120, 75], [75, 22], [75, 78], [52, 50], [98, 50], [75, 36]];
+  const free = spots.find(([x, y]) => others.every((o) => Math.hypot(o.x - x, o.y - y) > 14)) ?? spots[0];
+  return { shape: 'star', text: 'A', x: free[0], y: free[1], size: others.length ? 28 : 40, rot: 0, color: '#f0c040' };
+}
 
 const INK = '#2a1f17', TINT_HEX = '#7d1f5a';
 const paint = (c: string) => (c === TINT ? `class="tint" fill="${TINT_HEX}"` : `fill="${c}"`);

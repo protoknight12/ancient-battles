@@ -73,7 +73,7 @@ export function flagDesigner(f: Faction, changed: () => void, done: () => void, 
         button('To front', () => { d.emblems.push(...d.emblems.splice(k, 1)); set(); rebuild(); }),
         button('Copy', () => { if (d.emblems.length < MAX_EMBLEMS) d.emblems.push({ ...e, x: Math.min(150, e.x + 12) }); set(); rebuild(); }),
         button('Remove', () => { d.emblems.splice(k, 1); set(); rebuild(); })))),
-    ...(d.emblems.length < MAX_EMBLEMS ? [button('+ Add emblem', () => { d.emblems.push(newEmblem()); set(); rebuild(); })] : []),
+    ...(d.emblems.length < MAX_EMBLEMS ? [button('+ Add emblem', () => { d.emblems.push(newEmblem(d.emblems)); set(); rebuild(); })] : []),
     row(
       button('Done', () => { if (!f.design) set(); done(); }),
       button('Download SVG', () => {

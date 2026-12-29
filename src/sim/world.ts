@@ -137,7 +137,7 @@ const GRID_FORMS = new Set<Formation>(['line', 'phalanx', 'shieldwall', 'column'
 /** What a keyframe leaves out: what never changes during a battle, and what every step rebuilds. */
 const NOT_SAVED = new Set(['scenario', 'terrain', 'factions', 'typeList', 'regiments', 'fleet', 'homeDir', 'messages', 'side', 'faction', 'reg', 'type', 'radius', 'mass',
   'attackersNext', 'regPass', 'heavyLoad', 'evCount', 'evType', 'evX', 'evY', 'cellStart', 'cellItems', 'cellOf', 'cellKey', 'fill',
-  'gX', 'gY', 'gKey', 'gTag', 'gRad', 'gMass', 'coarse', 'coarseUsed', 'coarseN', 'announced']);
+  'gX', 'gY', 'gKey', 'gTag', 'gRad', 'gMass', 'coarse', 'coarseUsed', 'coarseN', 'announced', 'airOnly']);
 const REG_NOT_SAVED = new Set(['def', 'type', 'units']);
 interface WorldState { world: Record<string, unknown>; regs: Record<string, unknown>[]; fleet: Record<string, unknown> | null; ice: Uint8Array; works: Uint8Array; hp: number[]; announced: string[] }
 
@@ -150,6 +150,9 @@ const wrapAngle = (a: number) => {
 /** "the Spartans", but "Godfrey's knights": a name with a possessive takes no article. */
 const theName = (n: string) => (/'s? /.test(n) ? n : 'the ' + n);
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** `winner` when the battle ended with neither side beaten. (-1 is both destroyed.) */
+export const STALEMATE = -2;
 
 export class World {
   readonly scenario: Scenario;
@@ -371,6 +374,7 @@ export class World {
       let ex = 0, ey = 0, en = 0;
       for (const [s2, o] of cen) if (s2 !== side) { ex += o.x; ey += o.y; en += o.n; }
       const dx = c.x / c.n - (en ? ex / en : 0), dy = c.y / c.n - (en ? ey / en : 0), l = Math.hypot(dx, dy);
+      if (this.regiments.every((r) => r.side !== side || r.type.flies)) this.airOnly.add(side);
       this.homeDir.set(side, en && l > 1 ? { x: dx / l, y: dy / l } : { x: 0, y: 0 });
     }
   }
@@ -678,7 +682,9 @@ export class World {
    */
   private flyJet(r: Regiment) {
     const wp = r.waypoint ?? r.def;
-    let aim: { x: number; y: number } = wp, enemy = false, bd = 200;
+    let aim: { x: number; y: number } = wp, enemy = false;
+    // With a waypoint or a plan a flight keeps to its own patch; without one it hunts over the whole field.
+    let bd = r.waypoint || r.def.orders ? 200 : Infinity;
     for (const o of this.regiments) {
       if (o.side === r.side || !o.alive || o.surrendered || !o.arrived || o.type.flies) continue;
       const d = Math.hypot(o.cx - wp.x, o.cy - wp.y);
@@ -1954,23 +1960,78 @@ export class World {
     }
   }
 
+  /** Is this regiment still holding the field for its side? */
+  private stands(r: Regiment): boolean {
+    if (r.surrendered || r.routed) return false;
+    // Aircraft can't hold ground, unless their side has nothing else.
+    if (r.type.flies && !this.airOnly.has(r.side)) return false;
+    // A side that came by sea is beaten when its ships are: men left on an islet don't hold it.
+    if (!r.type.ship && this.fleet?.sides.has(r.side)) return false;
+    if (r.type.siege && !r.type.ranged) return false; // a ram alone cannot hold the field
+    // A regiment that has left the field no longer counts.
+    return !r.arrived || (r.alive > 0 && r.units.some((u) => this.live(u)));
+  }
+
+  /** Sides that brought nothing but aircraft. */
+  private airOnly = new Set<number>();
+
+  /** The share of a side's men who are still holding the field. */
+  private standing(side: number): number {
+    let now = 0, all = 0;
+    for (const r of this.regiments) {
+      if (r.side !== side || (!r.type.ship && this.fleet?.sides.has(side))) continue;
+      const per = r.def.menPerUnit ?? 1;
+      all += r.initial * per;
+      if (this.stands(r)) now += r.alive * per;
+    }
+    return all ? now / all : 0;
+  }
+
   private checkVictory() {
     if (this.winner !== null) return;
     const fighting = new Set<number>();
-    for (const r of this.regiments) {
-      if (r.surrendered || r.routed || r.type.flies) continue;
-      // A side that came by sea is beaten when its ships are: men left on an islet don't hold it.
-      if (!r.type.ship && this.fleet?.sides.has(r.side)) continue;
-      if (r.type.siege && !r.type.ranged) continue; // a ram alone cannot hold the field
-      if (!r.arrived || r.alive > 0) {
-        // A regiment that has left the field no longer counts.
-        if (r.arrived && !r.units.some((u) => this.live(u))) continue;
-        fighting.add(r.side);
-      }
-    }
+    for (const r of this.regiments) if (!fighting.has(r.side) && this.stands(r)) fighting.add(r.side);
     const tl = this.scenario.timeLimit;
-    if (tl && this.time >= tl.seconds && fighting.has(tl.winner)) { this.winner = tl.winner; this.winText = tl.text; this.wonAt = -1e9; return; }
-    if (fighting.size <= 1) { this.winner = fighting.size === 1 ? [...fighting][0] : -1; this.wonAt = this.time; }
+    if (tl && this.time >= tl.seconds && fighting.size > 1) {
+      // History names a winner, but he has to have earned it: still in shape, and where he had to beat the other side, it is beaten.
+      const other = [...fighting].find((s) => s !== tl.winner)!;
+      const earned = fighting.has(tl.winner) && this.standing(tl.winner) >= 0.25 && this.standing(other) <= (tl.enemyBelow ?? 1);
+      this.winner = earned ? tl.winner : other;
+      this.winText = earned ? tl.text : 'Time is up, and this time it did not go as in history.';
+      this.wonAt = -1e9;
+      return;
+    }
+    if (fighting.size <= 1) {
+      this.winner = fighting.size === 1 ? [...fighting][0] : -1;
+      if (tl && this.winner === tl.winner) this.winText = tl.text;
+      this.wonAt = this.time;
+      return;
+    }
+    if (!tl && this.time >= this.quietCheck) this.watchForStalemate();
+  }
+
+  // Stalemate: when nobody has been hurt and nobody has got anywhere for a while, the battle ends undecided.
+  private quietCheck = 0;
+  private quietSince = 0;
+  private quietHp = -1;
+  private quietAt: number[] = [];
+
+  private watchForStalemate() {
+    this.quietCheck = this.time + 5;
+    let hp = 0;
+    for (let i = 0; i < this.n; i++) if (this.hp[i] > 0) hp += this.hp[i];
+    for (const p of this.terrain.works.pieces) hp += p.hp;
+    const pending = this.regiments.some((r) => !r.arrived || (r.def.delay ?? 0) > this.time || r.def.orders?.some((o) => o.at > this.time));
+    const moved = this.regiments.some((r, i) => !r.type.flies && r.alive > 0 && !(Math.hypot(r.cx - this.quietAt[i * 2], r.cy - this.quietAt[i * 2 + 1]) < 8));
+    if (hp !== this.quietHp || moved || pending) {
+      this.quietHp = hp;
+      this.quietSince = this.time;
+      this.quietAt = this.regiments.flatMap((r) => [r.cx, r.cy]);
+    } else if (this.time - this.quietSince >= 60) {
+      this.winner = STALEMATE;
+      this.winText = 'For a whole minute nobody has been hurt or got any closer. Neither side can reach the other.';
+      this.wonAt = this.time;
+    }
   }
 
   // ---------------------------------------------------------------- keyframes (sim/history.ts)

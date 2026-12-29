@@ -253,7 +253,7 @@ export async function desertSabre(): Promise<Scenario> {
     ],
     sideNames: ['Coalition', 'Iraq'],
     ambience: 'wind',
-    timeLimit: { seconds: T(28, 8), winner: 0, text: 'The ceasefire of 28 February: Kuwait is liberated after 100 hours of ground war.' },
+    timeLimit: { seconds: T(28, 8), winner: 0, enemyBelow: 0.5, text: 'The ceasefire of 28 February: Kuwait is liberated after 100 hours of ground war.' },
     camera: { x: meta.width * 0.55, y: meta.height * 0.55, zoom: 0.85 },
     provinces: PROVINCES,
     armies: [

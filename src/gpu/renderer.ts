@@ -4,7 +4,7 @@ import { MAX_PUFFS, PK, PUFF_LIFE, State } from '../sim/world';
 import { MAX_SWIMMERS, SHIP_FIELDS, SWIM_FIELDS } from '../sim/naval';
 import type { WorldView as World } from '../sim/view';
 import { gasDensity } from '../sim/gas';
-import { MAX_PROVINCES, type Provinces } from '../map/provinces';
+import { MAX_PROVINCES, NEAR, type Provinces } from '../map/provinces';
 
 const FLOATS_PER_INST = 12;
 /** Gas billows across and along the cloud. */
@@ -45,6 +45,13 @@ export class Renderer {
   /** Province under the mouse (brightened), or -1. */
   hoverProvince = -1;
   private provBuf!: GPUBuffer;
+  private nearTex!: GPUTexture;
+  /** The map as last drawn, and what it was drawn from: while the camera rests it is copied instead of drawn again. */
+  private ground: GPUTexture | null = null;
+  private groundKey = '';
+  private provinces: Provinces | null = null;
+  /** The graphics driver gave up. `again` starts it up once more with the same battle. */
+  onLost: ((message: string, again: () => Promise<void>) => void) | null = null;
   /** Test hook: draw into a private texture instead of the canvas (headless runs). */
   private offscreen: GPUTexture | null = null;
   private readonly useOffscreen = import.meta.env.DEV && new URLSearchParams(location.search).has('offscreen');
@@ -57,15 +64,27 @@ export class Renderer {
     if (!adapter) throw new Error('WebGPU is present but this device\'s graphics driver is not supported. Try an up-to-date Chrome on a newer device.');
     this.device = await adapter.requestDevice();
     this.device.addEventListener('uncapturederror', (e) => console.error('WebGPU error:', (e as GPUUncapturedErrorEvent).error.message));
-    this.device.lost.then((info) => console.error('WebGPU device lost:', info.message));
+    const device = this.device;
+    void device.lost.then((info) => {
+      console.error('WebGPU device lost:', info.message);
+      if (device !== this.device) return;
+      this.onLost?.(info.message, async () => {
+        this.atlasKey = this.groundKey = '';
+        this.instCap = 0;
+        this.ground = this.offscreen = null;
+        await this.init();
+        await this.load(this.world, this.provinces);
+      });
+    });
     this.format = navigator.gpu.getPreferredCanvasFormat();
     if (this.useOffscreen) this.format = 'rgba8unorm';
     else this.ctx = this.canvas.getContext('webgpu')!;
     if (!this.useOffscreen) this.ctx.configure({
       device: this.device, format: this.format, alphaMode: 'opaque',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
     });
     this.uniform = this.device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.nearTex = this.device.createTexture({ size: [NEAR, NEAR * 2], format: 'rgba8uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     this.provBuf = this.device.createBuffer({ size: (4 + MAX_PROVINCES * 4) * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.sampler = this.device.createSampler({
       magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4,
@@ -82,6 +101,8 @@ export class Renderer {
   async load(world: World, provinces: Provinces | null = null) {
     const d = this.device;
     this.world = world;
+    this.provinces = provinces;
+    this.groundKey = '';
     const t = world.terrain.def;
 
     this.heightTex?.destroy();
@@ -93,6 +114,7 @@ export class Renderer {
     tr.iceDirty = true;
     const pd = provinces?.gpuData ?? new Float32Array(4 + MAX_PROVINCES * 4);
     d.queue.writeBuffer(this.provBuf, 0, pd as Float32Array<ArrayBuffer>);
+    if (provinces) d.queue.writeTexture({ texture: this.nearTex }, provinces.near as Uint8Array<ArrayBuffer>, { bytesPerRow: NEAR * 4 }, [NEAR, NEAR * 2]);
     this.terrainBind = d.createBindGroup({
       layout: this.terrainPipe.getBindGroupLayout(0),
       entries: [
@@ -100,6 +122,7 @@ export class Renderer {
         { binding: 1, resource: this.heightTex.createView() },
         { binding: 2, resource: this.iceTex.createView() },
         { binding: 3, resource: { buffer: this.provBuf } },
+        { binding: 4, resource: this.nearTex.createView() },
       ],
     });
 
@@ -152,6 +175,7 @@ export class Renderer {
 
   /** Re-upload the heightmap (the battle creator changes it in place). */
   updateHeights() {
+    this.groundKey = '';
     const t = this.world.terrain.def;
     this.device.queue.writeTexture({ texture: this.heightTex }, t.elevation as Float32Array<ArrayBuffer>, { bytesPerRow: t.cols * 4 }, [t.cols, t.rows]);
     let minH = Infinity, maxH = -Infinity;
@@ -213,6 +237,7 @@ export class Renderer {
       for (let r = 0; r < tr.iceRows; r++) for (let c = 0; c < tr.iceCols; c++) padded[r * rowBytes + c] = tr.ice[r * tr.iceCols + c] * 255;
       d.queue.writeTexture({ texture: this.iceTex }, padded, { bytesPerRow: rowBytes }, [tr.iceCols, tr.iceRows]);
       tr.iceDirty = false;
+      this.groundKey = '';
     }
 
     const { contourStep, rampScale } = this.relief;
@@ -253,7 +278,7 @@ export class Renderer {
     this.ships(cam, time, push, vis, cellOf, tints);
     for (let i = 0; i < w.n; i++) {
       if (w.state[i] !== State.Dead || !vis(w.x[i], w.y[i]) || w.typeList[w.type[i]].ship) continue;
-      push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 1, 0, 0.9);
+      push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 1, 0, 0.7);
       const tc = turretOf[w.type[i]];
       if (tc !== undefined) push(w.x[i], w.y[i], S, S, w.turret[i], tc, tints[w.faction[i]], 1, 0, 0.9);
     }
@@ -355,9 +380,10 @@ export class Renderer {
       }
       const arc = 4 * f * (1 - f) * Math.min(25, len * 0.25);
       const cell = kind === 2 ? this.atlas.javelinCell : kind === 3 ? this.atlas.stoneCell : this.atlas.arrowCell;
-      const s = CELL_M * (1 + arc * 0.02);
+      // An arrow is about as long as a man is wide with his arms; never smaller than a few pixels.
+      const s = Math.max(CELL_M * (kind === 1 ? 0.6 : 0.75), 5 / cam.zoom) * (1 + arc * 0.02);
       // Shadow on the ground, then the missile lifted toward the viewer.
-      push(x + arc * 0.3, y + arc * 0.3, CELL_M, CELL_M, ang, cell, [0, 0, 0], 1, 0, 0.25);
+      push(x + arc * 0.3, y + arc * 0.3, s, s, ang, cell, [0, 0, 0], 1, 0, 0.25);
       push(x, y, s, s, ang, cell, [1, 1, 1], 2, 0, 1);
     }
     // Aircraft above everything on the ground, each with its shadow.
@@ -414,16 +440,27 @@ export class Renderer {
 
     d.queue.writeBuffer(this.instBuf, 0, a.buffer, 0, k * FLOATS_PER_INST * 4);
     const enc = d.createCommandEncoder();
-    const pass = enc.beginRenderPass({
-      colorAttachments: [{ view: this.target().createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
-    });
-    pass.setPipeline(this.terrainPipe);
-    pass.setBindGroup(0, this.terrainBind);
-    pass.draw(3);
+    if (!this.ground || this.ground.width !== cw || this.ground.height !== ch) {
+      this.ground?.destroy();
+      this.ground = d.createTexture({ size: [cw, ch], format: this.format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+      this.groundKey = '';
+    }
+    const key = [cam.x, cam.y, cam.zoom, this.showContours, this.showProvinces, this.hoverProvince].join();
+    if (key !== this.groundKey) {
+      this.groundKey = key;
+      const g = enc.beginRenderPass({ colorAttachments: [{ view: this.ground.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
+      g.setPipeline(this.terrainPipe);
+      g.setBindGroup(0, this.terrainBind);
+      g.draw(3);
+      g.end();
+    }
+    const target = this.target();
+    enc.copyTextureToTexture({ texture: this.ground }, { texture: target }, [cw, ch]);
+    const pass = enc.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'load', storeOp: 'store' }] });
     pass.setPipeline(this.spritePipe);
     pass.setBindGroup(0, this.spriteBind);
     pass.setVertexBuffer(0, this.instBuf);
-    pass.draw(6, k);
+    if (k) pass.draw(6, k);
     pass.end();
     d.queue.submit([enc.finish()]);
   }
@@ -502,7 +539,7 @@ export class Renderer {
     if (!this.offscreen || this.offscreen.width !== w || this.offscreen.height !== h) {
       this.offscreen?.destroy();
       this.offscreen = this.device.createTexture({
-        size: [w, h], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        size: [w, h], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
       });
     }
     return this.offscreen;

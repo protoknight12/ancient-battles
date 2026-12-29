@@ -257,7 +257,7 @@ export function buildJerusalem(meta: HeightmapMeta, elevation: Float32Array): Sc
     ],
     sideNames: ['Crusaders', 'Fatimids'],
     ambience: 'wind',
-    timeLimit: { seconds: END, winner: 0, text: 'Jerusalem has fallen to the crusade.' },
+    timeLimit: { seconds: END, winner: 0, enemyBelow: 0.4, text: 'Jerusalem has fallen to the crusade.' },
     camera: { x: 1420, y: 1050, zoom: 0.55 },
     provinces: PROVINCES,
     armies: [
