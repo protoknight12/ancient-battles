@@ -9,7 +9,8 @@ import { EMBLEMS, LAYOUTS, MAX_EMBLEMS, TINT, type FlagDesign } from './flagDesi
 
 export const FLAGS = ['sparta', 'persia', 'thebes', 'thespiae', 'corinth', 'arcadia', 'locris', 'teutonic', 'dorpat', 'denmark',
   'novgorod', 'suzdal', 'bulgaria', 'serbia', 'russia', 'russia-1877', 'samara', 'ottoman', 'german-empire', 'usa', 'uk',
-  'france', 'egypt', 'saudi', 'iraq'];
+  'france', 'egypt', 'saudi', 'iraq',
+  'aegina', 'athens', 'carthage', 'fatimid', 'lorraine', 'macedon', 'normandy-flanders', 'rome', 'tancred', 'toulouse', 'wehrmacht'];
 export const SIZES = [
   { name: 'Small (0.8 × 0.6 km)', width: 800, height: 600 },
   { name: 'Medium (1.6 × 1.2 km)', width: 1600, height: 1200 },

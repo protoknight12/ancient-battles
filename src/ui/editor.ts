@@ -89,6 +89,9 @@ const withValue = (list: number[], v: number) => (list.includes(v) ? list : [...
 const orderOptions = (now: Order) => [...new Set([...ORDERS_OFFERED, now])].map((o) => [o, ORDER_NAMES[o]] as [Order, string]);
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
+/** 'russia-1877' -> 'Russia 1877', in the player's language. */
+const flagName = (id: string) => tr(id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '));
+
 export class Editor {
   active = false;
   doc!: BattleDoc;
@@ -751,7 +754,7 @@ export class Editor {
       field('Name', input('text', f.name, (v) => { f.name = v; this.commit(false); }, { maxLength: 40 })),
       el('div', { className: 'ed-row' },
         input('color', f.color, (v) => { f.color = v; this.commit(false); }, { title: 'Colour' }),
-        ...(f.design ? [] : [select(FLAGS.map((n) => [n, n] as [string, string]), f.flag, (v) => { f.flag = v; this.commit(false); })]),
+        ...(f.design ? [] : [select(FLAGS.map((n) => [n, flagName(n)] as [string, string]), f.flag, (v) => { f.flag = v; this.commit(false); })]),
         button(f.design ? 'Edit flag' : 'Make flag', () => { this.flagOf = i; this.build(); }),
         select<0 | 1>([[0, 'First side'], [1, 'Second side']], f.side, (v) => { f.side = v; this.commit(false); }),
         ...(d.factions.length > 1 ? [button('✕', () => {
