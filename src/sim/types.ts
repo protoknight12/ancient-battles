@@ -362,7 +362,8 @@ export interface Scenario {
   sideNames?: [string, string];
   ambience?: 'sea' | 'wind' | 'ice';
   /** Side that wins when time runs out (e.g. defenders holding a pass). */
-  timeLimit?: { seconds: number; winner: number; text: string };
+  /** `enemyBelow`: the winner has only won if no more than this share of the other side still stands (for attackers who have to take something). */
+  timeLimit?: { seconds: number; winner: number; text: string; enemyBelow?: number };
   /**
    * Opening view: the point to centre on and the closest zoom (CSS px per metre). `span` is the width and height in metres
    * that must be visible beside the panels; smaller screens zoom out to fit it. Left out, it is what the zoom shows on a laptop.

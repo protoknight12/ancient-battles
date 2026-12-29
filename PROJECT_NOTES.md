@@ -107,6 +107,9 @@ Method: profile first (`node --cpu-prof`, a headless run with per-step timing), 
 - **Men per circle** (top bar): `DETAIL` in `scale.ts` lists, per battle, the levels that were run to the end with the historical winner and the expected casualties (`ok`), levels that end with the right winner but wrong losses (`rough`, marked in the menu), and the default. A level not listed isn't offered. The choice is saved per battle (`abd:per:<id>`). The simulation worker applies the same `withMenPerCircle`.
 - **Why fine detail changes the casualties**: with 1 to 2 men per circle every bullet finds a man, and blocks are deeper than the trench cover. At Slivnitsa with 2 men per circle the Bulgarians lose about 8,000 and the Serbs 3,600 (authored 680 and 3,080); halving the damage doesn't fix the ratio. The campaign map is 1:250, so one man per circle means nothing there and it stays at 25: at 10 and 5 men per circle the Serbs are wiped out. If you retune, test it with `PER=<n> npx tsx simtest.mts <id>` (see Testing).
 
+- **Drawing** (2026-12-29): the map is drawn into its own texture (`Renderer.ground`) and only copied while the camera rests. Call `updateHeights` or clear `groundKey` when something changes the look of the ground. Each pixel tries only the 4 nearest province seeds (`Provinces.near`), not all 64. On the test machine (software graphics, Thermopylae) a resting frame went from 414 to 190 ms and a moving one from 461 to 348 ms, half of which is the test's own read-back.
+- **Graphics crash:** `Renderer.onLost`; `main.ts` starts the graphics again once, and shows a message with a Reload button if that fails or it happens again within a minute.
+
 ## Provinces and regions
 
 - Each scenario can have `provinces: { regions, provinces, wiggle? }` (see `ProvinceMapDef` in `types.ts`). A province is a **named seed point**; every spot belongs to the nearest seed of the same kind (land or water, from the heightmap), so coasts are always borders. Borders are bent by noise (`wiggle`, default 40 m). Up to 64 provinces per map.
@@ -149,6 +152,11 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - The simulation only runs forwards. `History` (`sim/history.ts`) copies the whole state every 12 s (0.3-0.6 MB each, at most 220 MB; then every second one is dropped). `Sim.seek(time)` loads the last keyframe before the moment and steps on from there. The same seed always gives the same battle, so **anything that changes during a battle must be a plain field, a typed array or a list on `World`, a regiment or `Fleet`** (they are saved by themselves), or be added to `World.save`/`load` by hand (terrain ice and walls, `announced`). Random numbers only through `World.rand`.
 - In the worker a second copy of the battle (`scout`) runs ahead when the thread is idle, only to leave keyframes, so jumps forwards are quick too.
 - The ticks are the scenario's `events`. A key moment within 14 px of a click wins. "Pause at key moments" stops the battle at each one.
+
+## How a battle ends
+- `World.checkVictory`: a side is beaten when no regiment of it still stands (`stands`). Aircraft only count for a side that has nothing else.
+- **Time limit:** the named winner has to have earned it: a quarter of his men still standing, and at most `timeLimit.enemyBelow` of the other side (set it where he has to take something: Jerusalem, the last stand, Desert Sabre). Otherwise the other side wins, and the text says that history went differently.
+- **Stalemate** (`STALEMATE`, only without a time limit): a minute in which nobody was hurt, no regiment moved and nothing is still to come. The banner says "No decision".
 
 ## Lesson texts
 - `ScenarioEvent.kind`: leave out for agreed history, `'source'` for something only a source tells, `'legend'` for stories historians doubt. The caption shows it. What the simulation itself announces is tagged "In this simulation".
@@ -196,6 +204,12 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-29: Bugs and speed (group 3 of the testers' findings)
+- Aircraft-only armies fight on and hunt over the whole map; battles in which nobody can reach the other end with "No decision"; preset winners must earn it. See "How a battle ends".
+- Faster drawing, slower redraw while paused, and a message (with one automatic restart) when the graphics crash. See "Performance".
+- Arrows are shorter close up, and the fallen are paler, so they no longer pile up into dark bands.
+- **Creator:** unit picker with pictures, eras, kinds, strengths and search (`scenarios/unitCatalog.ts`: **a new unit needs its id in `LISTS`** unless it is ancient); vehicles and aircraft are called that, not "Guns"; aircraft can stand anywhere; changed ground offers to move stranded regiments (also before Play); the right mouse button always moves the map, with a "Move map" tool for phones and a hint about W A S D; the flag preview is smaller, a new emblem takes a free spot, Undo stays in the flag creator.
 
 ### 2026-12-29: Good for a lesson (group 2 of the testers' findings)
 - **What really happened:** a report opens when a battle ends: losses in the game beside those in history, what followed (Jerusalem's names the massacre), where the game differs, losses by division, the commanders' fates.

@@ -35,6 +35,8 @@ export const terrainWGSL = common + /* wgsl */ `
 // Province seeds; see src/map/provinces.ts, which mirrors this maths for hover and labels.
 struct Prov { info: vec4f, seeds: array<vec4f, 64> };
 @group(0) @binding(3) var<uniform> prov: Prov;
+// The 4 seeds of land and of water that can matter in each cell (Provinces.near); 255 = none.
+@group(0) @binding(4) var nearTex: texture_2d<u32>;
 
 fn pcg(v: u32) -> u32 {
   let s = v * 747796405u + 2891336453u;
@@ -162,19 +164,25 @@ fn vnoise(p: vec2f) -> f32 {
   if (cam.showProvinces > 0.5 && np > 0) {
     let isW = select(0., 1., rel < 0.);
     let wp = provWarp(w);
+    let nr = i32(textureDimensions(nearTex).x);
+    let nc = clamp(vec2i(w / cam.mapSize * f32(nr)), vec2i(0), vec2i(nr - 1));
+    var near = textureLoad(nearTex, vec2i(nc.x, nc.y * 2 + i32(isW)), 0);
     var bi = -1; var bd = 1e20;
-    for (var i = 0; i < np; i++) {
+    for (var k = 0; k < 4; k++) {
+      let i = i32(near[k]);
+      if (i > 63) { break; }
       let s = prov.seeds[i];
-      if (s.w != isW) { continue; }
       let d = dot(wp - s.xy, wp - s.xy);
       if (d < bd) { bd = d; bi = i; }
     }
     if (bi >= 0) {
       let sb = prov.seeds[bi];
       var dp = 1e20; var dr = 1e20;
-      for (var i = 0; i < np; i++) {
+      for (var k = 0; k < 4; k++) {
+        let i = i32(near[k]);
+        if (i > 63) { break; }
+        if (i == bi) { continue; }
         let s = prov.seeds[i];
-        if (i == bi || s.w != isW) { continue; }
         let dir = s.xy - sb.xy; let l = length(dir);
         let dd = l * 0.5 - dot(wp - sb.xy, dir / l);
         dp = min(dp, dd);
@@ -254,7 +262,7 @@ const ROWS: f32 = ATLAS_ROWS;
   if (v.mode > 0.5 && v.mode < 1.5) {
     // Fallen: desaturated and darker.
     let g = dot(rgb, vec3f(0.3, 0.5, 0.2));
-    rgb = mix(vec3f(g), rgb * vec3f(0.8, 0.5, 0.45), 0.35) * 0.7;
+    rgb = mix(vec3f(g), rgb * vec3f(0.85, 0.55, 0.5), 0.4) * 0.85;
   }
   if (v.mode < 0.5) {
     // Zoomed out, sprites blur together: lean toward the faction colour so sides stay readable.

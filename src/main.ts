@@ -7,7 +7,7 @@ import { BattleAudio } from './audio/audio';
 import { Music, parseYouTube } from './audio/music';
 import { Provinces } from './map/provinces';
 import { drawRegionLabels } from './map/labels';
-import { State } from './sim/world';
+import { STALEMATE, State } from './sim/world';
 import { OrderOfBattle, roomy } from './ui/oob';
 import { listMen, survivors, withSurvivors, type Survivors } from './scenarios/carry';
 import { lossesText, newTally } from './sim/view';
@@ -254,7 +254,7 @@ let reportTimer = 0;
 
 function openReport() {
   const w = world.winner;
-  const headline = w === null ? `at ${clock(world.time)}, still being fought` : w === -1 ? 'both armies destroyed' : `${sideName(scenario, w)} won`;
+  const headline = w === null ? `at ${clock(world.time)}, still being fought` : w === STALEMATE ? 'no decision' : w === -1 ? 'both armies destroyed' : `${sideName(scenario, w)} won`;
   const next = SCENARIOS.find((s) => s.id === scenario.carryTo?.battle);
   clearTimeout(reportTimer);
   setRunning(false);
@@ -355,7 +355,7 @@ function updateHud() {
   if (world.winner !== null && !ended && !editor.active) {
     ended = true;
     const names = world.factions.filter((f) => f.side === world.winner).map((f) => f.name);
-    banner.replaceChildren(world.winner === -1 ? 'Mutual destruction' : `Victory: ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`);
+    banner.replaceChildren(world.winner === STALEMATE ? 'No decision' : world.winner === -1 ? 'Both armies are destroyed' : `Victory: ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`);
     const small = document.createElement('small');
     small.textContent = world.winText || `after ${clock(world.time)} of battle`;
     banner.appendChild(small);
@@ -454,7 +454,9 @@ canvas.addEventListener('pointerdown', (e) => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
   if (!editor.active) return;
-  if (ptrs.size === 1) press = { x: e.clientX, y: e.clientY, used: editor.down(...toWorld(e.clientX, e.clientY)), tap: e.button === 0 };
+  // Any other button than the left moves the map, whatever the editor's tool.
+  if (ptrs.size === 1 && e.button !== 0) press = { x: e.clientX, y: e.clientY, used: false, tap: false };
+  else if (ptrs.size === 1) press = { x: e.clientX, y: e.clientY, used: editor.down(...toWorld(e.clientX, e.clientY)), tap: e.button === 0 };
   else { editor.cancel(); press.used = press.tap = false; }
 });
 const endPtr = (e: PointerEvent) => {
@@ -489,6 +491,7 @@ canvas.addEventListener('pointermove', (e) => {
   cam.y -= ((e.clientY - p.y) * dpr) / cam.zoom;
   p.x = e.clientX; p.y = e.clientY;
 });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
@@ -589,6 +592,32 @@ async function openSharedLink(): Promise<string | null> {
   }
 }
 
+/** A message over the whole screen, with a way on. */
+function showFailure(text: string) {
+  const reload = document.createElement('button');
+  reload.textContent = 'Reload the page';
+  reload.onclick = () => location.reload();
+  const p = document.createElement('p');
+  p.textContent = text;
+  $('error').replaceChildren(p, reload);
+  $('error').classList.remove('hidden');
+  $('loading').classList.add('hidden');
+}
+
+/** When the graphics last crashed (ms), so that a second crash soon after isn't tried again. */
+let lostAt = -Infinity;
+let drawing = true;
+renderer.onLost = async (_message, again) => {
+  drawing = false;
+  const now = performance.now(), first = now - lostAt > 60_000;
+  lostAt = now;
+  setRunning(false);
+  if (first) {
+    try { await again(); drawing = true; showCaption('The graphics stopped for a moment. Press Play to go on.', 8); return; } catch (err) { console.error(err); }
+  }
+  showFailure('The graphics of this device have stopped working, so the map can\'t be drawn. Reload the page to go on. If it happens again, choose more men per circle in the settings, or close other tabs.');
+};
+
 async function start() {
   try {
     await renderer.init();
@@ -617,8 +646,18 @@ async function start() {
   });
 
   let last = performance.now();
-  let acc = 0, hudT = 0;
+  let acc = 0, hudT = 0, faults = 0;
   const frame = (now: number) => {
+    requestAnimationFrame(frame);
+    if (!drawing) { last = now; return; }
+    // While nothing moves, a slower picture saves power.
+    if (!running && !jumping && !ptrs.size && !keys.size && !hoverDirty && !editor.active && now - last < 45) return;
+    try { tick(now); faults = 0; } catch (err) {
+      console.error(err);
+      if (++faults > 5) { drawing = false; showFailure('Something went wrong while drawing the battle.'); }
+    }
+  };
+  const tick = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const pan = (600 / cam.zoom) * dt;
@@ -643,7 +682,6 @@ async function start() {
     oob.updateMarkers(cam, canvas);
     if (hudT > 0.25) { hudT = 0; updateHud(); oob.update(); hoverDirty = true; }
     if (hoverDirty) { hoverDirty = false; updateProvinceHover(); }
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   if (import.meta.env.DEV) {
@@ -658,7 +696,7 @@ async function start() {
       cv.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data.buffer as ArrayBuffer), width, height), 0, 0);
       return cv.toDataURL('image/jpeg', 0.85);
     };
-    w.__app = { cam, oob, get world() { return world; }, get sim() { return sim; }, get provinces() { return provinces; }, setRunning, loadScenario,
+    w.__app = { cam, oob, renderer, editor, get world() { return world; }, get sim() { return sim; }, get provinces() { return provinces; }, setRunning, loadScenario,
       hover: (x: number, y: number) => { mouse = { x, y }; updateProvinceHover(); } };
     w.__labels = () => labelCanvas.toDataURL('image/png');
   }
