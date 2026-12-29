@@ -121,8 +121,8 @@ label { display: flex; align-items: center; gap: 4px; }
 .ed-body label.ed-check { flex-direction: row; align-items: center; gap: 4px; }
 .ed-msg { color: #f0c060; } .ed-msg:empty { display: none; }
 #editor button.on { background: #6a5428; border-color: #c9a55a; }
-.ed-num { width: 74px; flex: none; }
-.ed-tabs { gap: 3px; } .ed-tabs button { flex: 1 1 auto; padding: 4px 3px; font-size: 12.5px; }
+.ed-num { width: 62px; flex: none; }
+.ed-tabs { gap: 3px; } .ed-tabs button { flex: 1 1 21%; padding: 4px 3px; font-size: 12.5px; }
 .ed-play { font-weight: 600; margin-right: auto; }
 /* Shared polish. */
 #scenario { max-width: 300px; text-overflow: ellipsis; }
@@ -232,3 +232,36 @@ body.noui :is(#timeline, #reportBox) { display: none !important; }
   .r-table .r-corner { display: none; } .r-table .r-side { grid-column: 1 / -1; background: #2a2418; }
 }
 @media (max-height: 500px) { #caption, #ytbox { bottom: 46px; } }
+
+/* Map aids (src/map/aids.ts), the regiment card and the battle cards. */
+#aids { position: fixed; left: 10px; bottom: 52px; z-index: 4; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+#mini { display: block; border: 1px solid #7a6440; border-radius: 4px; background: #111; pointer-events: auto; cursor: pointer; touch-action: none; }
+.aid-box { background: rgba(20, 18, 14, 0.82); border: 1px solid #5a4a30; border-radius: 4px; padding: 4px 7px; font-size: 11px; color: #e4dccb; }
+.aid-scale i { display: block; height: 5px; border: 1.5px solid #e4dccb; border-top: none; margin-top: 2px; }
+.aid-heights { display: flex; gap: 5px; } .aid-heights .bar-h { width: 10px; height: 74px; border: 1px solid #000; }
+.aid-heights .nums { display: flex; flex-direction: column; justify-content: space-between; font-variant-numeric: tabular-nums; }
+#aids .aid-col { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+#regCard { position: fixed; left: 10px; bottom: 196px; z-index: 5; width: 250px; box-sizing: border-box; background: rgba(24, 21, 15, 0.95); border: 1px solid #c9a55a; border-radius: 6px; padding: 8px 12px; font-size: 13px; line-height: 1.45; }
+#regCard h3 { font: 600 16px Georgia, serif; margin: 0 20px 0 0; } #regCard .sub { color: #b9ab90; font-size: 12px; }
+#regCard .x { position: absolute; right: 5px; top: 5px; padding: 0 7px; } #regCard .btns { display: flex; gap: 6px; margin-top: 6px; } #regCard .btns button { flex: 1; }
+#regCard .meter { height: 5px; background: #453b28; border-radius: 3px; overflow: hidden; margin: 1px 0 3px; } #regCard .meter i { display: block; height: 100%; background: #c9a55a; }
+#regCard .kv { display: flex; justify-content: space-between; gap: 8px; } #regCard .kv span:first-child { color: #a99b80; }
+#cards { position: fixed; inset: 0; z-index: 12; overflow-y: auto; background: rgba(14, 12, 9, 0.96); padding: 18px max(18px, calc(50vw - 560px)) 30px; box-sizing: border-box; }
+#cards .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } #cards h1 { font: 600 27px Georgia, serif; margin: 0; }
+#cards h2 { font: 600 18px Georgia, serif; color: #e6cf95; margin: 18px 0 8px; }
+#cards .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.b-card { display: flex; flex-direction: column; text-align: left; padding: 0; overflow: hidden; background: #1c1912; border: 1px solid #5a4a30; border-radius: 7px; }
+.b-card:hover, .b-card.now { border-color: #c9a55a; }
+.b-card .pic { height: 128px; background: #3c4a31 center / cover no-repeat; display: block; }
+.b-card .txt { padding: 8px 11px 10px; display: block; } .b-card b { display: block; font: 600 16px Georgia, serif; line-height: 1.25; }
+.b-card small { display: block; color: #b9ab90; font-size: 12px; margin-top: 3px; } .b-card .date { color: #c9a55a; margin: 0 0 2px; }
+#bWhat { margin: 8px 0; border: 1px solid #5a4a30; border-radius: 6px; padding: 6px 10px; font-size: 13.5px; } #bWhat label { align-items: flex-start; margin: 4px 0; } #bWhat .side-head { margin: 0 0 2px; }
+#caption .tag.what { color: #e8937a; }
+body.noui :is(#aids, #regCard, #cards) { display: none !important; }
+@media (max-width: 760px) {
+  #aids { bottom: 58px; left: 6px; } #aids .aid-heights { display: none; }
+  #regCard { top: auto; bottom: 104px; left: 6px; right: 6px; width: auto; }
+  #cards { padding: 12px 10px 24px; } #cards .grid { grid-template-columns: 1fr 1fr; gap: 8px; } .b-card .pic { height: 92px; } .b-card b { font-size: 14px; }
+}
+@media (max-height: 500px) { #aids .aid-heights, #mini { display: none; } #regCard { bottom: 50px; } }
+@media (min-width: 761px) { #caption { max-width: min(760px, max(320px, calc(100vw - 640px))); width: max-content; } }

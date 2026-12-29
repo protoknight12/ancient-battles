@@ -17,6 +17,13 @@ import { Editor } from './ui/editor';
 import { codes, saveCode } from './ui/store';
 import { buildReport, sideName } from './ui/report';
 import { Timeline, clock } from './ui/timeline';
+import { MapAids, Marches, type ArrowMode } from './map/aids';
+import { drawGoals, drawWeather } from './map/weather';
+import { Director } from './map/director';
+import { RegimentCard } from './ui/regCard';
+import { battleCards } from './ui/battleCards';
+import { VARIANTS, withVariants } from './scenarios/variants';
+import { language, localize, setLanguage, tr, translatePage, type Lang } from './i18n';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -60,6 +67,16 @@ const oob = new OrderOfBattle($('oob'), $('cmdLayer'), $('cmdCard'), (x, y) => {
   cam.zoom = Math.max(cam.zoom, 2.5 * dpr);
 }, prefs);
 
+const aids = new MapAids($('aids'), (x, y) => { letGo(); cam.x = x; cam.y = y; });
+const marches = new Marches();
+const director = new Director();
+const regCard = new RegimentCard($('regCard'));
+/** The person takes the camera: it stops moving by itself. */
+function letGo() {
+  regCard.follow = false;
+  if (director.on) { director.on = false; $('director').classList.remove('on'); }
+}
+
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.floor(canvas.clientWidth * dpr);
@@ -74,7 +91,7 @@ function showCaption(text: string, seconds = 9, kind?: 'source' | 'legend' | 'si
   if (kind) {
     const tag = document.createElement('span');
     tag.className = 'tag ' + kind;
-    tag.textContent = { source: 'As the sources tell it', legend: 'Legend', sim: 'In this simulation' }[kind];
+    tag.textContent = tr({ source: 'As the sources tell it', legend: 'Legend', sim: 'In this simulation' }[kind]);
     caption.prepend(tag);
   }
   caption.classList.remove('hidden');
@@ -87,15 +104,34 @@ let resume = false;
 function showBriefing() {
   resume = running;
   if (running) setRunning(false);
-  $('bGo').textContent = world.time > 0 ? 'Back to the battle' : 'Begin';
+  $('bGo').textContent = tr(world.time > 0 ? 'Back to the battle' : 'Begin');
+  showWhatIf();
   $('bTitle').textContent = scenario.title;
   $('bDate').textContent = scenario.date;
+  if (scenario.whatIf) $('bDate').textContent += ' · ' + tr('What if...');
   $('bDesc').textContent = scenario.description;
   const ul = $('bNotes');
   ul.replaceChildren(...(scenario.notes ?? []).map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
   const cmds = oob.briefingList();
   $('bCmds').replaceChildren(...(cmds ? [cmds] : []));
   $('briefing').classList.remove('hidden');
+}
+
+/** The what-if switches chosen for the battle on the screen. */
+let chosen: string[] = [];
+
+function showWhatIf() {
+  const list = customs.has(scenario.id) ? [] : VARIANTS[scenario.id] ?? [];
+  const head = document.createElement('div');
+  head.className = 'side-head'; head.textContent = tr('What if...');
+  $('bWhat').replaceChildren(head, ...list.map((v) => {
+    const l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'checkbox'; i.checked = chosen.includes(v.id);
+    i.onchange = () => { void loadScenario(scenario.id, i.checked ? [...chosen, v.id] : chosen.filter((c) => c !== v.id)); };
+    l.append(i, tr(v.label));
+    return l;
+  }));
+  $('bWhat').classList.toggle('hidden', !list.length);
 }
 
 /** The player's own battles, by id. */
@@ -131,12 +167,12 @@ const editor = new Editor($('editor'), {
 function fillScenarioList() {
   const option = (value: string, text: string) => Object.assign(document.createElement('option'), { value, textContent: text });
   const mine = document.createElement('optgroup');
-  mine.label = 'My battles';
+  mine.label = tr('My battles');
   mine.append(...[...customs.values()].map((d) => option(d.id, d.title)));
   const eras = [...new Set(SCENARIOS.map((s) => s.era))].map((era) => {
     const g = document.createElement('optgroup');
-    g.label = era;
-    g.append(...SCENARIOS.filter((s) => s.era === era).map((s) => option(s.id, s.title)));
+    g.label = tr(era);
+    g.append(...SCENARIOS.filter((s) => s.era === era).map((s) => option(s.id, tr(s.title))));
     return g;
   });
   scenarioSel.replaceChildren(...eras, ...(customs.size ? [mine] : []));
@@ -145,6 +181,7 @@ function fillScenarioList() {
 
 function openEditor(doc: BattleDoc) {
   setRunning(false);
+  letGo(); regCard.show(-1);
   music.stop();
   for (const id of ['hud', 'briefing', 'banner', 'caption', 'timeline', 'reportBox']) $(id).classList.add('hidden');
   void editor.open(doc);
@@ -163,6 +200,9 @@ async function show() {
   renderer.hoverProvince = -1;
   await renderer.load(world, provinces);
   oob.setScenario(scenario, world);
+  aids.load(scenario, renderer.tint);
+  marches.load(scenario, world);
+  regCard.show(-1);
 }
 
 /** Frames `span` metres round (x, y) in the part of the screen the panels leave free, no closer than `maxZoom` (CSS px per metre). */
@@ -193,12 +233,14 @@ function savedSurvivors(id: string): Survivors | undefined {
   try { return JSON.parse(prefs.get('carry:' + id, 'null')) ?? undefined; } catch { return undefined; }
 }
 
-async function loadScenario(id: string) {
+async function loadScenario(id: string, what: string[] = []) {
+  chosen = what;
+  letGo();
   setRunning(false);
   $('loading').classList.remove('hidden');
   const custom = customs.get(id);
   const entry = custom ? { id, make: async () => toScenario(custom) } : SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0];
-  scenario = await entry.make();
+  scenario = withVariants(await entry.make(), entry.id, what);
   // Men per circle: the player's saved choice for this battle, else the battle's default (never coarser than authored).
   const authored = authoredMen(scenario);
   const dt = DETAIL[entry.id] ?? { def: authored, ok: [authored] };
@@ -208,18 +250,18 @@ async function loadScenario(id: string) {
   detailSel.replaceChildren(...levels.map((c) => {
     const o = document.createElement('option');
     o.value = String(c);
-    o.textContent = `${c === 1 ? '1 (every man)' : c}${dt.rough?.includes(c) ? ' (losses less accurate)' : ''}`;
+    o.textContent = `${c === 1 ? tr('1 (every man)') : c}${dt.rough?.includes(c) ? ' ' + tr('(losses less accurate)') : ''}`;
     return o;
   }));
   detailSel.value = String(per);
   detailSel.disabled = levels.length < 2;
-  const carried = custom ? undefined : savedSurvivors(entry.id);
-  scenario = withSurvivors(withMenPerCircle(scenario, per), carried);
-  if (carried) scenario.notes = [`These are the men who came through the battle before this one, as you last watched it: ${listMen(carried)}.`, ...(scenario.notes ?? [])];
+  const carried = custom || what.length ? undefined : savedSurvivors(entry.id);
+  scenario = localize(withSurvivors(withMenPerCircle(scenario, per), carried));
+  if (carried) scenario.notes = [tr('These are the men who came through the battle before this one, as you last watched it: {0}.', listMen(carried)), ...(scenario.notes ?? [])];
   sim?.dispose();
   sim = null;
   if (useWorker) {
-    try { sim = await WorkerSim.start(scenario, entry.id, per, custom, carried); } catch (err) { console.warn('Simulation worker unavailable, running on the main thread:', err); }
+    try { sim = await WorkerSim.start(scenario, entry.id, per, custom, carried, what); } catch (err) { console.warn('Simulation worker unavailable, running on the main thread:', err); }
   }
   sim ??= new LocalSim(scenario);
   await show();
@@ -243,6 +285,8 @@ async function loadScenario(id: string) {
   await music.set(scenario.music, ytInput.value || null);
   audio.setAmbience(scenario.ambience);
   prefs.set('scenario', scenario.id);
+  // The campaign is about the marches, so its arrows are on from the start.
+  arrowSel.value = marches.mode = prefs.get('arrows:' + scenario.id, scenario.id === 'campaign1885' ? 'both' : 'off') as ArrowMode;
   scenarioSel.value = scenario.id;
   $('loading').classList.add('hidden');
   showBriefing();
@@ -254,7 +298,7 @@ let reportTimer = 0;
 
 function openReport() {
   const w = world.winner;
-  const headline = w === null ? `at ${clock(world.time)}, still being fought` : w === STALEMATE ? 'no decision' : w === -1 ? 'both armies destroyed' : `${sideName(scenario, w)} won`;
+  const headline = w === null ? tr('at {0}, still being fought', clock(world.time)) : w === STALEMATE ? tr('no decision') : w === -1 ? tr('both armies destroyed') : tr('{0} won', sideName(scenario, w));
   const next = SCENARIOS.find((s) => s.id === scenario.carryTo?.battle);
   clearTimeout(reportTimer);
   setRunning(false);
@@ -262,7 +306,7 @@ function openReport() {
   $('reportBox').replaceChildren(buildReport(scenario, world, headline, {
     again: () => { music.stop(); void loadScenario(scenario.id); },
     close: () => $('reportBox').classList.add('hidden'),
-    next: next && w !== null ? { title: next.title.replace(/^.*· /, ''), go: () => { music.stop(); void loadScenario(next.id); } } : undefined,
+    next: next && w !== null ? { title: tr(next.title).replace(/^.*· /, ''), go: () => { music.stop(); void loadScenario(next.id); } } : undefined,
   }));
   $('reportBox').classList.remove('hidden');
 }
@@ -298,7 +342,7 @@ pauseChk.onchange = () => prefs.set('pauseAt', pauseChk.checked ? '1' : '0');
 
 function setRunning(on: boolean) {
   running = on;
-  playBtn.textContent = on ? '⏸ Pause' : '▶ Play';
+  playBtn.textContent = on ? `⏸ ${tr('Pause')}` : `▶ ${tr('Play')}`;
   if (on) {
     audio.start();
     audio.setAmbience(scenario.ambience);
@@ -317,9 +361,9 @@ function updateHud() {
   for (const side of sides) {
     const head = document.createElement('div');
     head.className = 'side-head';
-    head.textContent = side === 0 ? 'First side' : 'Second side';
+    head.textContent = tr(side === 0 ? 'First side' : 'Second side');
     if (scenario.sideNames) head.textContent = scenario.sideNames[side] ?? head.textContent;
-    else if (sides.length === 2) head.textContent = side === 0 ? scenario.factions.find((f) => f.side === 0)!.name.split(' ')[0] + ' side' : scenario.factions.find((f) => f.side === 1)!.name.split(' ')[0] + ' side';
+    else if (sides.length === 2) head.textContent = side === 0 ? scenario.factions.find((f) => f.side === 0)!.name : scenario.factions.find((f) => f.side === 1)!.name;
     forcesEl.appendChild(head);
     const total = newTally();
     for (const st of stats) if (st.faction.side === side) for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += st[k];
@@ -332,7 +376,7 @@ function updateHud() {
       const { men, menAlive: alive } = total;
       head.classList.add('total');
       const count = document.createElement('span'); count.className = 'count';
-      count.textContent = `${alive.toLocaleString()} / ${men.toLocaleString()}${scenario.naval ? ' ships' : ''}`;
+      count.textContent = `${alive.toLocaleString()} / ${men.toLocaleString()}${scenario.naval ? ' ' + tr('ships') : ''}`;
       head.appendChild(count);
       forcesEl.appendChild(losses);
       continue;
@@ -355,16 +399,16 @@ function updateHud() {
   if (world.winner !== null && !ended && !editor.active) {
     ended = true;
     const names = world.factions.filter((f) => f.side === world.winner).map((f) => f.name);
-    banner.replaceChildren(world.winner === STALEMATE ? 'No decision' : world.winner === -1 ? 'Both armies are destroyed' : `Victory: ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`);
+    banner.replaceChildren(world.winner === STALEMATE ? tr('No decision') : world.winner === -1 ? tr('Both armies are destroyed') : tr('Victory: {0}', names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '')));
     const small = document.createElement('small');
-    small.textContent = world.winText || `after ${clock(world.time)} of battle`;
+    small.textContent = tr(world.winText) || tr('after {0} of battle', clock(world.time));
     banner.appendChild(small);
     const next = scenario.carryTo;
     if (next) {
       const left = survivors(world);
       prefs.set('carry:' + next.battle, JSON.stringify(left));
       const more = document.createElement('small');
-      more.textContent = `${listMen(left)} fight on in "${SCENARIOS.find((s) => s.id === next.battle)?.title}".`;
+      more.textContent = tr('{0} fight on in "{1}".', listMen(left), tr(SCENARIOS.find((s) => s.id === next.battle)?.title ?? ''));
       banner.appendChild(more);
     }
     banner.classList.remove('hidden');
@@ -385,7 +429,7 @@ function updateCaptions(dt: number) {
     else if (e.sound === 'trumpet') audio.trumpet(0, 0.3);
     else if (e.sound === 'cry') audio.cry(0, 0.4, 14);
   }
-  while (world.messages.length) showCaption(world.messages.shift()!, 7, 'sim');
+  while (world.messages.length) showCaption(tr(world.messages.shift()!), 7, 'sim');
   if (captionTimer > 0) { captionTimer -= dt; if (captionTimer <= 0) caption.classList.add('hidden'); }
 }
 
@@ -421,7 +465,7 @@ function updateProvinceHover() {
     row.append(sw, nm, ct);
     rows.push(row);
   }
-  if (!men.size) { const none = document.createElement('div'); none.className = 'none'; none.textContent = 'No troops here'; rows.push(none); }
+  if (!men.size) { const none = document.createElement('div'); none.className = 'none'; none.textContent = tr('No troops here'); rows.push(none); }
   provTip.replaceChildren(...rows);
   provTip.classList.remove('hidden');
   const tw = provTip.offsetWidth, th = provTip.offsetHeight;
@@ -453,14 +497,22 @@ let press = { x: 0, y: 0, used: false, tap: false };
 canvas.addEventListener('pointerdown', (e) => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
-  if (!editor.active) return;
+  if (!editor.active) { press = { x: e.clientX, y: e.clientY, used: false, tap: ptrs.size === 1 && e.button === 0 }; return; }
   // Any other button than the left moves the map, whatever the editor's tool.
   if (ptrs.size === 1 && e.button !== 0) press = { x: e.clientX, y: e.clientY, used: false, tap: false };
   else if (ptrs.size === 1) press = { x: e.clientX, y: e.clientY, used: editor.down(...toWorld(e.clientX, e.clientY)), tap: e.button === 0 };
   else { editor.cancel(); press.used = press.tap = false; }
 });
 const endPtr = (e: PointerEvent) => {
-  if (!ptrs.delete(e.pointerId) || !editor.active || ptrs.size) return;
+  if (!ptrs.delete(e.pointerId) || ptrs.size) return;
+  if (!editor.active) {
+    if (!press.tap || e.type !== 'pointerup' || !world) return;
+    // A click on the men opens their card; on empty ground it closes it.
+    const dpr = canvas.width / canvas.clientWidth;
+    regCard.show(RegimentCard.at(world, ...toWorld(e.clientX, e.clientY), ((e.pointerType === 'mouse' ? 14 : 26) * dpr) / cam.zoom));
+    regCard.update(world);
+    return;
+  }
   if (e.type === 'pointerup') editor.up(...toWorld(e.clientX, e.clientY), press.tap, press.used);
   else editor.cancel();
 };
@@ -477,8 +529,10 @@ canvas.addEventListener('pointermove', (e) => {
     if (!press.tap) editor.move(...toWorld(e.clientX, e.clientY));
     return;
   }
+  if (!press.tap) letGo();
   const dpr = canvas.width / canvas.clientWidth;
   if (ptrs.size === 2) {
+    letGo();
     const before = pinch();
     p.x = e.clientX; p.y = e.clientY;
     const after = pinch();
@@ -494,13 +548,14 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
+  if (director.on) letGo();
   zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
 }, { passive: false });
 const keys = new Set<string>();
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
   if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey) setUiHidden(!document.body.classList.contains('noui'));
-  if (e.key === 'Escape') setUiHidden(false);
+  if (e.key === 'Escape') { setUiHidden(false); regCard.show(-1); if (!cardsEl.classList.contains('hidden')) cardsEl.classList.add('hidden'); }
   keys.add(e.key.toLowerCase());
   if (e.key === ' ' && !editor.active) { e.preventDefault(); $('briefing').classList.add('hidden'); setRunning(!running); }
 });
@@ -511,7 +566,21 @@ $('bGo').onclick = () => { $('briefing').classList.add('hidden'); setRunning(wor
 $('report').onclick = openReport;
 $('info').onclick = () => { if ($('briefing').classList.contains('hidden')) showBriefing(); else $('bGo').click(); };
 $('edit').onclick = () => openEditor(structuredClone(customs.get(scenario.id) ?? newDoc()));
-$('restart').onclick = () => { music.stop(); void loadScenario(scenario.id); };
+$('restart').onclick = () => { music.stop(); void loadScenario(scenario.id, chosen); };
+$('director').onclick = () => {
+  if (director.on) { letGo(); return; }
+  regCard.follow = false;
+  director.start(); $('director').classList.add('on');
+};
+const cardsEl = $('cards');
+$('battles').onclick = () => {
+  const was = running;
+  setRunning(false);
+  cardsEl.replaceChildren(...battleCards(SCENARIOS, [...customs.values()], scenario.id,
+    (id) => { cardsEl.classList.add('hidden'); music.stop(); void loadScenario(id); },
+    () => { cardsEl.classList.add('hidden'); setRunning(was); }));
+  cardsEl.classList.remove('hidden');
+};
 speedSel.onchange = () => { speed = parseFloat(speedSel.value); };
 // Settings row: open by default on a computer, folded away on a phone.
 const settingsBar = $('settingsBar');
@@ -524,6 +593,15 @@ $('settings').onclick = () => {
 };
 // Hide UI leaves only the map (and a button to bring the rest back).
 const setUiHidden = (on: boolean) => { document.body.classList.toggle('noui', on); hoverDirty = true; };
+$<HTMLSelectElement>('language').onchange = async (e) => {
+  const l = (e.target as HTMLSelectElement).value as Lang;
+  prefs.set('lang', l);
+  await setLanguage(l);
+  translatePage(document.body);
+  fillScenarioList();
+  music.stop();
+  void loadScenario(scenario.id, chosen);
+};
 $('hideUi').onclick = () => setUiHidden(true);
 $('showUi').onclick = () => setUiHidden(false);
 forcesEl.onclick = () => forcesEl.classList.toggle('mini');
@@ -540,8 +618,14 @@ const cmdChk = $<HTMLInputElement>('commanders');
 cmdChk.checked = prefs.get('commanders', '1') === '1';
 oob.showMarkers = cmdChk.checked;
 cmdChk.onchange = () => { oob.showMarkers = cmdChk.checked; prefs.set('commanders', cmdChk.checked ? '1' : '0'); };
+const aidsChk = $<HTMLInputElement>('mapAids');
+aidsChk.checked = prefs.get('aids', '1') === '1';
+aids.on = aidsChk.checked;
+aidsChk.onchange = () => { aids.on = aidsChk.checked; prefs.set('aids', aidsChk.checked ? '1' : '0'); };
+const arrowSel = $<HTMLSelectElement>('arrows');
+arrowSel.onchange = () => { marches.mode = arrowSel.value as ArrowMode; prefs.set('arrows:' + scenario.id, arrowSel.value); hoverDirty = true; };
 $<HTMLInputElement>('contours').onchange = (e) => { renderer.showContours = (e.target as HTMLInputElement).checked; };
-detailSel.onchange = () => { prefs.set('per:' + scenario.id, detailSel.value); music.stop(); void loadScenario(scenario.id); };
+detailSel.onchange = () => { prefs.set('per:' + scenario.id, detailSel.value); music.stop(); void loadScenario(scenario.id, chosen); };
 scenarioSel.onchange = () => { music.stop(); void loadScenario(scenarioSel.value); };
 
 const soundChk = $<HTMLInputElement>('sound'), volume = $<HTMLInputElement>('volume');
@@ -587,7 +671,7 @@ async function openSharedLink(): Promise<string | null> {
     return d.id;
   } catch (err) {
     console.error(err);
-    window.alert('That battle link is damaged or incomplete.');
+    window.alert(tr('That battle link is damaged or incomplete.'));
     return null;
   }
 }
@@ -595,10 +679,10 @@ async function openSharedLink(): Promise<string | null> {
 /** A message over the whole screen, with a way on. */
 function showFailure(text: string) {
   const reload = document.createElement('button');
-  reload.textContent = 'Reload the page';
+  reload.textContent = tr('Reload the page');
   reload.onclick = () => location.reload();
   const p = document.createElement('p');
-  p.textContent = text;
+  p.textContent = tr(text);
   $('error').replaceChildren(p, reload);
   $('error').classList.remove('hidden');
   $('loading').classList.add('hidden');
@@ -613,12 +697,15 @@ renderer.onLost = async (_message, again) => {
   lostAt = now;
   setRunning(false);
   if (first) {
-    try { await again(); drawing = true; showCaption('The graphics stopped for a moment. Press Play to go on.', 8); return; } catch (err) { console.error(err); }
+    try { await again(); drawing = true; showCaption(tr('The graphics stopped for a moment. Press Play to go on.'), 8); return; } catch (err) { console.error(err); }
   }
   showFailure('The graphics of this device have stopped working, so the map can\'t be drawn. Reload the page to go on. If it happens again, choose more men per circle in the settings, or close other tabs.');
 };
 
 async function start() {
+  await setLanguage(prefs.get('lang', navigator.language.startsWith('bg') ? 'bg' : 'en') as Lang).catch(console.error);
+  $<HTMLSelectElement>('language').value = language();
+  translatePage(document.body);
   try {
     await renderer.init();
   } catch (err) {
@@ -647,11 +734,26 @@ async function start() {
 
   let last = performance.now();
   let acc = 0, hudT = 0, faults = 0;
+  // The camera that follows a regiment, or finds the fighting by itself.
+  const steerCamera = (dt: number) => {
+    if (editor.active) return;
+    if (regCard.follow) {
+      const c = regCard.centre(world), k = 1 - Math.exp(-dt * 3);
+      if (c) { cam.x += (c.x - cam.x) * k; cam.y += (c.y - cam.y) * k; } else regCard.follow = false;
+    } else if (director.on && running) {
+      const s = director.next(world, dt);
+      if (!s) return;
+      const dpr = canvas.width / canvas.clientWidth, k = 1 - Math.exp(-dt * 0.9);
+      const zoom = Math.min(12 * dpr, Math.max(0.03, Math.min((canvas.width * 0.8) / s.span[0], (canvas.height * 0.7) / s.span[1])));
+      cam.zoom *= (zoom / cam.zoom) ** k;
+      cam.x += (s.x - cam.x) * k; cam.y += (s.y - cam.y) * k;
+    }
+  };
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     if (!drawing) { last = now; return; }
     // While nothing moves, a slower picture saves power.
-    if (!running && !jumping && !ptrs.size && !keys.size && !hoverDirty && !editor.active && now - last < 45) return;
+    if (!running && !jumping && !ptrs.size && !keys.size && !hoverDirty && !editor.active && !regCard.follow && now - last < 45) return;
     try { tick(now); faults = 0; } catch (err) {
       console.error(err);
       if (++faults > 5) { drawing = false; showFailure('Something went wrong while drawing the battle.'); }
@@ -661,6 +763,8 @@ async function start() {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const pan = (600 / cam.zoom) * dt;
+    if (['a', 'd', 'w', 's', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].some((k) => keys.has(k))) letGo();
+    steerCamera(dt);
     if (keys.has('a') || keys.has('arrowleft')) cam.x -= pan;
     if (keys.has('d') || keys.has('arrowright')) cam.x += pan;
     if (keys.has('w') || keys.has('arrowup')) cam.y -= pan;
@@ -677,10 +781,12 @@ async function start() {
     audio.update(world, cam, canvas.width, canvas.height, dt, running);
     renderer.render(cam, now / 1000);
     drawRegionLabels(labelCtx, provinces, cam, showProvinces);
+    if (!editor.active) { marches.draw(labelCtx, world, cam); drawGoals(labelCtx, world, cam); }
+    if (scenario.weather?.length) drawWeather(labelCtx, scenario, world.time, now / 1000, cam);
     editor.overlay(labelCtx);
     hudT += dt;
     oob.updateMarkers(cam, canvas);
-    if (hudT > 0.25) { hudT = 0; updateHud(); oob.update(); hoverDirty = true; }
+    if (hudT > 0.25) { hudT = 0; updateHud(); oob.update(); hoverDirty = true; if (!jumping) marches.note(world); regCard.update(world); aids.update(world, cam, canvas, editor.active); }
     if (hoverDirty) { hoverDirty = false; updateProvinceHover(); }
   };
   requestAnimationFrame(frame);

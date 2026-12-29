@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import type { FactionDef, Scenario, UnitType } from './types';
 import type { Terrain } from './terrain';
 import type { Regiment } from './world';
@@ -75,7 +76,7 @@ export function tally(r: Regiment, state: Uint8Array, t: Tally = newTally()): Ta
 
 /** "1,310 killed or wounded, 90 left the field", or '' while nobody has been lost. */
 export function lossesText(t: Tally, naval: boolean): string {
-  const n = (v: number, what: string) => (v ? [`${v.toLocaleString()} ${what}`] : []);
+  const n = (v: number, what: string) => (v ? [tr(`{0} ${what}`, v.toLocaleString())] : []);
   return (naval
     ? [...n(t.dead + t.drowned, 'sunk'), ...n(t.taken, 'taken'), ...n(t.left, 'got away')]
     : [...n(t.dead, 'killed or wounded'), ...n(t.drowned, 'drowned'), ...n(t.left, 'left the field'), ...n(t.taken, 'captured')]).join(', ');

@@ -1,4 +1,5 @@
 /** The flag creator: a pane of the battle creator that edits one faction's flag design, with a live preview. */
+import { tr } from '../i18n';
 import { EMBLEMS, LAYOUTS, MAX_EMBLEMS, TINT, flagSvg, newDesign, newEmblem, type FlagDesign } from '../scenarios/flagDesign';
 
 type Faction = { name: string; color: string; design?: FlagDesign };
@@ -7,7 +8,8 @@ type Faction = { name: string; color: string; design?: FlagDesign };
 const make = (tag: string, props: object = {}, ...kids: (Node | string)[]): HTMLElement => {
   const e = document.createElement(tag) as HTMLElement;
   Object.assign(e, props);
-  e.append(...kids);
+  if ('textContent' in props) e.textContent = tr(String(props.textContent));
+  e.append(...kids.map((c) => (typeof c === 'string' ? tr(c) : c)));
   return e;
 };
 const input = (props: Partial<HTMLInputElement>) => make('input', props) as HTMLInputElement;

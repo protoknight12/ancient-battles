@@ -178,6 +178,9 @@ export class Renderer {
     this.atlasKey = atlasKey;
   }
 
+  /** How the map turns heights into colours. */
+  get tint() { return { base: this.relief.base, scale: this.relief.rampScale }; }
+
   /** Re-upload what covers the ground (the battle creator paints it in place). */
   updateGround() {
     const t = this.world.terrain.def;

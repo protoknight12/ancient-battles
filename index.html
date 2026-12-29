@@ -16,9 +16,10 @@
   <div id="hud">
     <div class="col">
       <div class="bar">
+        <button id="battles" title="All battles, with pictures">▦<span class="wide"> Battles</span></button>
         <select id="scenario"></select>
         <button id="play" title="Play or pause (Space)">▶ Play</button>
-        <button id="restart" title="Restart">⟲<span class="wide"> Restart</span></button>
+        <button id="restart" title="Restart">⟲</button>
         <label class="speed"><span>Speed</span>
           <select id="speed">
             <option value="0.25">¼×</option>
@@ -29,17 +30,28 @@
             <option value="8">8×</option>
           </select>
         </label>
+        <button id="director" title="Automatic camera: it finds the fighting by itself">🎬</button>
         <button id="info" title="About this battle">ⓘ</button>
         <button id="report" class="hidden" title="What really happened">📜<span class="wide"> What really happened</span></button>
         <button id="edit" title="Make your own battle (or edit the one shown, if it is yours)">✎<span class="wide"> Create</span></button>
         <button id="settings" title="Settings">⚙</button>
-        <button id="hideUi" title="Hide the interface (H)">⛶<span class="wide"> Hide UI</span></button>
+        <button id="hideUi" title="Hide the interface (H)">⛶</button>
         <span id="clock"></span>
       </div>
       <div class="bar small" id="settingsBar">
+        <select id="language" title="Language / Език"><option value="en">English</option><option value="bg">Български</option></select>
         <label><input type="checkbox" id="contours" checked /> Contours</label>
         <label title="Province borders, names on hover and region names"><input type="checkbox" id="provinces" checked /> Provinces</label>
         <label title="Commanders' names on the map"><input type="checkbox" id="commanders" checked /> Commanders</label>
+        <label title="Small map, scale and heights"><input type="checkbox" id="mapAids" checked /> Map aids</label>
+        <label title="Arrows that show where the troops came from and where they are ordered to go">Arrows
+          <select id="arrows">
+            <option value="off">off</option>
+            <option value="past">where they came from</option>
+            <option value="plan">where they will go</option>
+            <option value="both">both</option>
+          </select>
+        </label>
         <label title="Stop at every key moment, to talk about it"><input type="checkbox" id="pauseAt" /> Pause at key moments</label>
         <label title="Battle sounds"><input type="checkbox" id="sound" checked /> Sound</label>
         <input type="range" id="volume" min="0" max="1" step="0.05" value="0.7" title="Sound volume" />
@@ -58,6 +70,8 @@
   </div>
   <div id="editor" class="hidden"></div>
   <button id="showUi" title="Show the interface (H)">☰</button>
+  <div id="aids"></div>
+  <div id="regCard" class="hidden"></div>
   <div id="timeline"></div>
   <div id="caption" class="hidden"></div>
   <div id="banner" class="hidden"></div>
@@ -67,10 +81,12 @@
       <div id="bDate"></div>
       <p id="bDesc"></p>
       <div id="bCmds"></div>
+      <div id="bWhat" class="hidden"></div>
       <ul id="bNotes"></ul>
       <button id="bGo">Begin</button>
     </div>
   </div>
+  <div id="cards" class="hidden"></div>
   <div id="reportBox" class="hidden"></div>
   <div id="ytbox" class="hidden"><div class="player"></div></div>
   <div id="loading">Loading…</div>

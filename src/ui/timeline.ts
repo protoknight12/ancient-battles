@@ -1,4 +1,5 @@
 /** The bar along the bottom: where the battle is, its key moments (Scenario.events), and jumps to any of them. */
+import { tr } from '../i18n';
 import type { Scenario } from '../sim/types';
 
 export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -20,7 +21,7 @@ export class Timeline {
     this.bar.append(this.fill, this.ticks);
     const btn = (id: string, text: string, title: string, dir: number) => {
       const b = document.createElement('button');
-      b.id = id; b.textContent = text; b.title = title; b.setAttribute('aria-label', title);
+      b.id = id; b.textContent = text; b.title = title; b.setAttribute('aria-label', tr(title));
       b.onclick = () => this.step(dir);
       return b;
     };
@@ -63,7 +64,7 @@ export class Timeline {
     this.target = target;
     this.bar.classList.toggle('busy', target !== null);
     if (target === null) { this.tip.classList.add('hidden'); return; }
-    this.show(target, `Going to ${clock(target)}… ${clock(now)}`);
+    this.show(target, tr('Going to {0}… {1}', clock(target), clock(now)));
   }
 
   private step(dir: number) {

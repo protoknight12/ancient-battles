@@ -166,6 +166,8 @@ export interface Aftermath {
 
 export interface RegimentDef {
   name: string;
+  /** The name before translation (see i18n.ts). */
+  key?: string;
   faction: string;
   unitType: string;
   /** Number of circles in this regiment. */
@@ -384,6 +386,8 @@ export interface Scenario {
   /** Background ambience. */
   /** Names for the two sides in the HUD, e.g. ['Greeks', 'Persians']. */
   sideNames?: [string, string];
+  /** The what-if changes in force, as shown to the player (scenarios/variants.ts). */
+  whatIf?: string[];
   ambience?: 'sea' | 'wind' | 'ice';
   /** Side that wins when time runs out (e.g. defenders holding a pass). */
   /** `enemyBelow`: the winner has only won if no more than this share of the other side still stands (for attackers who have to take something). */
