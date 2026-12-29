@@ -10,7 +10,12 @@ export interface WorkDef {
   side?: number;
   /** Hit points of each piece, if stronger or weaker than usual for its kind. */
   hp?: number;
+  /** What the captions call it, e.g. 'outer wall'. */
+  name?: string;
 }
+/** Houses and landmarks: solid, drawn from public/art/works/<kind>.svg. */
+export const BUILDINGS = ['house', 'dome-house', 'hut', 'church', 'mosque', 'dome-of-the-rock', 'citadel'] as const;
+export interface BuildingDef { kind: (typeof BUILDINGS)[number]; /** Centre. */ x: number; y: number; w: number; h: number; /** Radians. */ rot?: number }
 export type Shield = 'none' | 'round' | 'large-round' | 'wicker' | 'kite' | 'heater';
 export type Mount = 'none' | 'horse' | 'armoured-horse' | 'camel' | 'elephant';
 
@@ -144,6 +149,19 @@ export interface ScenarioEvent {
   text: string;
   /** Optional sound cue. */
   sound?: 'horn' | 'cry' | 'trumpet';
+  /** How sure we are. Left out: agreed history. 'source': told by an ancient or later writer. 'legend': a story that historians doubt or reject. */
+  kind?: 'source' | 'legend';
+}
+
+/** What really happened, shown when the battle ends beside what happened in the game. */
+export interface Aftermath {
+  /** Real losses of side 0 and side 1. */
+  losses: [string, string];
+  /** What followed. */
+  after: string[];
+  /** Where this version differs from history. */
+  differs: string[];
+  sources?: string;
 }
 
 export interface RegimentDef {
@@ -232,6 +250,8 @@ export interface TerrainDef {
   thinIce?: { x: number; y: number; r: number; from?: number }[];
   /** Breakable fortifications: walls, palisades and gates. */
   works?: WorkDef[];
+  /** Houses: nobody walks through them. */
+  buildings?: BuildingDef[];
   /** Sandbag lines, each [x1,y1,x2,y2]: cover like a trench. */
   sandbags?: number[][];
   /** Impassable line segments (walls), each [x1,y1,x2,y2]. */
@@ -336,6 +356,7 @@ export interface Scenario {
   events?: ScenarioEvent[];
   /** Short historical notes shown in the briefing. */
   notes?: string[];
+  aftermath?: Aftermath;
   /** Background ambience. */
   /** Names for the two sides in the HUD, e.g. ['Greeks', 'Persians']. */
   sideNames?: [string, string];

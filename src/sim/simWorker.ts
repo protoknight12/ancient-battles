@@ -5,15 +5,38 @@
  */
 import { SCENARIOS } from '../scenarios';
 import { World } from './world';
+import { History } from './history';
 import { withMenPerCircle } from '../scenarios/scale';
 import { withSurvivors } from '../scenarios/carry';
 import { toScenario } from '../scenarios/custom';
 import { FORMS, ORDERS, REG_FIELDS, type FromWorker, type Snapshot, type ToWorker } from './protocol';
 
 let world: World | null = null;
+let history: History | null = null;
+/** The jump being carried out, if any. */
+let seek: { time: number; id: number } | null = null;
 let spare: ArrayBuffer[] = [];
 let lastIce: Uint8Array | null = null;
 let lastWorks = 0;
+
+/**
+ * A second copy of the battle that runs ahead whenever the thread is free, only to leave keyframes: so a jump forwards is
+ * quick too. The same seed gives the same battle.
+ */
+let scout: World | null = null;
+/** How much of the time the shown battle needs (0-1), and when it was last run. */
+let load = 0, lastRun = 0;
+
+function runScout() {
+  if (!scout || !history) return;
+  const now = performance.now();
+  if (seek || (load > 0.6 && now - lastRun < 500)) { setTimeout(runScout, 250); return; }
+  if (history.reach > scout.time) history.rewind(Infinity, scout);
+  while (scout.winner === null && scout.time < 1500 && performance.now() - now < 10) { scout.step(); history.note(scout); }
+  scout.evCount = 0; scout.messages.length = 0;
+  if (scout.winner !== null || scout.time >= 1500) scout = null;
+  else setTimeout(runScout, 2);
+}
 
 /** A copy of `src` (its first `len` values) in a recycled buffer when one of the right size is free. */
 function copy<T extends Float32Array | Uint8Array | Int32Array | Float64Array>(src: T, len = src.length): T {
@@ -58,22 +81,44 @@ function snapshot(w: World, stepMs: number): { snap: Snapshot; transfer: ArrayBu
 
 const post = (m: FromWorker, transfer: ArrayBuffer[] = []) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m, transfer);
 
+/** Runs towards the wanted moment in short bursts, so that a newer jump can take over. */
+function runSeek() {
+  if (!seek || !world) return;
+  const t0 = performance.now();
+  while (world.time < seek.time - 1e-6 && performance.now() - t0 < 120) { world.step(); history!.note(); }
+  world.evCount = 0; world.messages.length = 0;
+  if (world.time < seek.time - 1e-6) { post({ type: 'seeking', time: world.time }); setTimeout(runSeek, 0); return; }
+  const { snap, transfer } = snapshot(world, 0);
+  post({ type: 'seeked', snap, id: seek.id }, transfer);
+  seek = null;
+}
+
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const m = e.data;
   try {
     if (m.type === 'init') {
       const entry = SCENARIOS.find((s) => s.id === m.id) ?? SCENARIOS[0];
-      const w = new World(withSurvivors(withMenPerCircle(m.custom ? toScenario(m.custom) : await entry.make(), m.per), m.survivors), m.seed);
-      world = w;
+      const build = async () => new World(withSurvivors(withMenPerCircle(m.custom ? toScenario(m.custom) : await entry.make(), m.per), m.survivors), m.seed);
+      const w = world = await build();
+      history = new History(w);
       lastWorks = 0;
       const { snap, transfer } = snapshot(w, 0);
       post({ type: 'ready', n: w.n, typeList: w.typeList, factions: w.factions, regiments: w.regiments, type_: w.type.slice(), faction: w.faction.slice(), snap }, transfer);
+      scout = await build();
+      setTimeout(runScout, 1500);
     } else if (m.type === 'run' && world) {
       if (m.recycle) spare = m.recycle.concat(spare).slice(0, 90);
-      const t0 = performance.now();
-      for (let k = 0; k < m.steps; k++) world.step();
+      const t0 = performance.now(), since = t0 - lastRun;
+      lastRun = t0;
+      for (let k = 0; k < m.steps; k++) { world.step(); history!.note(); }
+      if (since < 500) load += ((performance.now() - t0) / since - load) * 0.1;
       const { snap, transfer } = snapshot(world, m.steps ? (performance.now() - t0) / m.steps : 0);
       post({ type: 'snap', snap }, transfer);
+    } else if (m.type === 'seek' && world) {
+      const busy = !!seek;
+      seek = { time: m.time, id: m.id };
+      history!.rewind(m.time);
+      if (!busy) runSeek();
     }
   } catch (err) {
     post({ type: 'error', message: String((err as Error)?.stack ?? err) });

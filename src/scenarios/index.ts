@@ -1,4 +1,5 @@
 import type { Scenario } from '../sim/types';
+import { AFTERMATH } from './aftermath';
 import { thermopylaeDay1, thermopylaeDay3 } from './thermopylae';
 import { battleOnTheIce, battleOnTheIceLegend } from './peipus';
 import { slivnitsa } from './slivnitsa';
@@ -9,16 +10,22 @@ import { shipka } from './shipka';
 import { salamis } from './salamis';
 import { jerusalem } from './jerusalem';
 
-export const SCENARIOS: { id: string; title: string; make: () => Promise<Scenario> }[] = [
-  { id: 'thermopylae-1', title: 'Thermopylae (480 BC): the first two days', make: thermopylaeDay1 },
-  { id: 'thermopylae-3', title: 'Thermopylae (480 BC): the last stand', make: thermopylaeDay3 },
-  { id: 'salamis', title: 'Salamis (480 BC): the battle in the straits', make: salamis },
-  { id: 'jerusalem', title: 'Jerusalem (1099): the storming of the city', make: jerusalem },
-  { id: 'ice', title: 'Battle on the Ice (1242)', make: battleOnTheIce },
-  { id: 'ice-legend', title: 'Battle on the Ice (1242): the legend', make: battleOnTheIceLegend },
-  { id: 'campaign1885', title: 'Serbo-Bulgarian War (1885): the campaign', make: campaign1885 },
-  { id: 'osowiec', title: 'Osowiec (1915): the Attack of the Dead Men', make: osowiec },
-  { id: 'desert-sabre', title: 'Operation Desert Sabre (1991)', make: desertSabre },
-  { id: 'shipka', title: 'Shipka Pass (1877): Russo-Turkish War', make: shipka },
-  { id: 'slivnitsa', title: 'Slivnitsa (1885): Serbo-Bulgarian War', make: slivnitsa },
+export interface BattleEntry { id: string; title: string; era: string; make: () => Promise<Scenario> }
+
+const entry = (era: string, id: string, title: string, make: () => Promise<Scenario>): BattleEntry =>
+  ({ id, title, era, make: async () => ({ ...(await make()), aftermath: AFTERMATH[id] }) });
+
+/** The premade battles, oldest first. */
+export const SCENARIOS: BattleEntry[] = [
+  entry('Ancient world', 'thermopylae-1', '480 BC · Thermopylae: the first two days', thermopylaeDay1),
+  entry('Ancient world', 'thermopylae-3', '480 BC · Thermopylae: the last stand', thermopylaeDay3),
+  entry('Ancient world', 'salamis', '480 BC · Salamis: the battle in the straits', salamis),
+  entry('Middle Ages', 'jerusalem', '1099 · Jerusalem: the storming of the city', jerusalem),
+  entry('Middle Ages', 'ice', '1242 · Battle on the Ice', battleOnTheIce),
+  entry('Middle Ages', 'ice-legend', '1242 · Battle on the Ice: the legend', battleOnTheIceLegend),
+  entry('19th century', 'shipka', '1877 · Shipka Pass', shipka),
+  entry('19th century', 'campaign1885', '1885 · Serbo-Bulgarian War: the campaign', campaign1885),
+  entry('19th century', 'slivnitsa', '1885 · Slivnitsa', slivnitsa),
+  entry('20th century', 'osowiec', '1915 · Osowiec: the Attack of the Dead Men', osowiec),
+  entry('20th century', 'desert-sabre', '1991 · Operation Desert Sabre', desertSabre),
 ];

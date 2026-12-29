@@ -5,6 +5,8 @@ import { Works, WorkState } from './works';
 export const FORD_DEPTH = 1.1;
 /** Smallest navigation grid cell in metres; big maps use coarser cells (see Terrain.nav). */
 const NAV_MIN = 8;
+/** House grid cell in metres. */
+const SOLID = 2;
 /** Trench cover grid cell in metres. */
 const COVER = 4;
 
@@ -35,6 +37,9 @@ export class Terrain {
   readonly coverCols: number;
   private cover: Uint8Array | null = null;
   private wire = new Set<number>();
+  /** 1 where a house stands (cells of SOLID metres), or null when the map has none. */
+  private solid: Uint8Array | null = null;
+  private readonly solidCols: number;
   /** Walls, palisades and gates, which can be breached. */
   readonly works: Works;
 
@@ -59,6 +64,21 @@ export class Terrain {
         const u = e[Math.max(0, r - 1) * cols + c], d = e[Math.min(rows - 1, r + 1) * cols + c];
         const gx = (rr - l) / (2 * this.cellW * scale), gy = (d - u) / (2 * this.cellH * scale);
         if (Math.hypot(gx, gy) > this.maxSlope) this.steep[r * cols + c] = 1;
+      }
+    }
+
+    this.solidCols = Math.ceil(def.width / SOLID);
+    if (def.buildings?.length) {
+      const rowsS = Math.ceil(def.height / SOLID);
+      this.solid = new Uint8Array(this.solidCols * rowsS);
+      for (const b of def.buildings) {
+        const co = Math.cos(b.rot ?? 0), si = Math.sin(b.rot ?? 0), reach = Math.hypot(b.w, b.h) / 2 + SOLID;
+        for (let r = Math.max(0, Math.floor((b.y - reach) / SOLID)); r <= Math.min(rowsS - 1, Math.floor((b.y + reach) / SOLID)); r++) {
+          for (let c = Math.max(0, Math.floor((b.x - reach) / SOLID)); c <= Math.min(this.solidCols - 1, Math.floor((b.x + reach) / SOLID)); c++) {
+            const dx = (c + 0.5) * SOLID - b.x, dy = (r + 0.5) * SOLID - b.y;
+            if (Math.abs(dx * co + dy * si) < b.w / 2 && Math.abs(dy * co - dx * si) < b.h / 2) this.solid[r * this.solidCols + c] = 1;
+          }
+        }
       }
     }
 
@@ -147,6 +167,17 @@ export class Terrain {
     this.blockWorks();
   }
 
+  /** Puts the ice and the walls back as they were (a jump back in time). */
+  restore(ice: Uint8Array, works: Uint8Array, hp: number[]) {
+    this.ice.set(ice);
+    this.iceDirty = true;
+    if (!this.works.any) return;
+    this.works.state.set(works);
+    this.works.pieces.forEach((p, i) => { p.hp = hp[i]; });
+    this.works.version++;
+    this.blockWorks();
+  }
+
   /** True if (x,y) is tangled in barbed wire. */
   inWire(x: number, y: number): boolean {
     return this.wire.size > 0 && this.wire.has(Math.floor(y / COVER) * this.coverCols + Math.floor(x / COVER));
@@ -207,6 +238,7 @@ export class Terrain {
   /** True where a unit can stand: not a cliff, and land, a ford or intact ice. */
   walkable(x: number, y: number): boolean {
     if (x < 0 || y < 0 || x > this.def.width || y > this.def.height) return false;
+    if (this.solid && this.solid[Math.floor(y / SOLID) * this.solidCols + Math.floor(x / SOLID)] === 1) return false;
     const d = this.depth(x, y);
     if (d > FORD_DEPTH) return !!this.def.frozen && this.ice[this.iceIndex(x, y)] === 1;
     return !this.isSteep(x, y);

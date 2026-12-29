@@ -36,6 +36,7 @@ Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm in
 | `src/sim/damage.ts` | What a hit does: the missile table and vehicle armour penetration. See "Damage". |
 | `src/sim/terrain.ts` | Heights, slopes (`maxSlope`), water, fords, breakable ice, walls, trenches (`inTrench`), A* path finding on a grid of 8 m or coarser on big maps (`navCell`). |
 | `src/sim/view.ts`, `protocol.ts`, `simWorker.ts`, `remote.ts` | The simulation runs in a Web Worker. `WorldView` is what the renderer, audio and UI read; `WorkerSim` (worker, default) and `LocalSim` (main thread, `?noworker`) both implement `Sim`. See "Performance". |
+| `src/sim/history.ts` | Going back in time: keyframes of the whole battle, and the jump. See "Timeline". |
 | `src/sim/works.ts` | Breakable walls, palisades and gates. |
 | `src/scenarios/carry.ts` | Survivors of one battle who start the next (`Scenario.carryTo`). |
 | `src/scenarios/scale.ts` | `withMenPerCircle` re-draws a battle at fewer men per circle, and `DETAIL` lists the validated levels and default per battle. |
@@ -48,6 +49,7 @@ Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm in
 | `src/map/provinces.ts` | Named provinces and regions (HOI4 style): which province a point is in, and the curved region labels fitted to each region's shape. |
 | `src/map/labels.ts` | Draws the region names on the `#labels` 2D canvas over the WebGPU view. |
 | `src/scenarios/custom.ts`, `src/ui/editor.ts`, `src/ui/store.ts` | The battle creator: the saved battle document (validation, share codes), its panel and map gestures, and localStorage. See "Battle creator". |
+| `src/ui/timeline.ts`, `src/ui/report.ts`, `src/scenarios/aftermath.ts` | The bar of key moments, the "What really happened" card, and its texts. See "Timeline" and "Lesson texts". |
 | `src/ui/oob.ts` | Order of battle panel, commander markers on the map, commander hover cards, commanders in the briefing. |
 | `src/main.ts` | UI: battle menu, Play, speed, briefing, HUD, camera controls, settings saved in localStorage under `abd:`. |
 | `tools/build_terrain.py` | Rebuilds `public/data/*.bin/json` from the DEM tiles: `python tools/build_terrain.py slivnitsa campaign1885` builds only the named maps. |
@@ -143,6 +145,16 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - Saved in localStorage (`abd:custom`) on every change. Shared as a `#b=<code>` link (gzip + base64url) or a `.battle` file. Codes are untrusted: everything goes through `check` in `custom.ts`. **A new field must be added there too**, or it is dropped on load.
 - Not in the creator yet: ice, timed orders and waypoints, captions, time limits, real-world terrain.
 
+## Timeline
+- The simulation only runs forwards. `History` (`sim/history.ts`) copies the whole state every 12 s (0.3-0.6 MB each, at most 220 MB; then every second one is dropped). `Sim.seek(time)` loads the last keyframe before the moment and steps on from there. The same seed always gives the same battle, so **anything that changes during a battle must be a plain field, a typed array or a list on `World`, a regiment or `Fleet`** (they are saved by themselves), or be added to `World.save`/`load` by hand (terrain ice and walls, `announced`). Random numbers only through `World.rand`.
+- In the worker a second copy of the battle (`scout`) runs ahead when the thread is idle, only to leave keyframes, so jumps forwards are quick too.
+- The ticks are the scenario's `events`. A key moment within 14 px of a click wins. "Pause at key moments" stops the battle at each one.
+
+## Lesson texts
+- `ScenarioEvent.kind`: leave out for agreed history, `'source'` for something only a source tells, `'legend'` for stories historians doubt. The caption shows it. What the simulation itself announces is tagged "In this simulation".
+- `AFTERMATH` in `src/scenarios/aftermath.ts`: real losses per side, what followed, where the game differs, sources. **Every new premade battle needs one**, a year at the start of its menu title and an era in `scenarios/index.ts` (oldest first).
+- Texts are for pupils and teachers: no file paths, no words from the code.
+
 ## Structures and siege machines
 - **Lines** (`TerrainDef.works`, `sim/works.ts`): stone wall, palisade, gate. Cut into pieces of at most 16 m with their own hit points; a fallen piece opens a way (nav grid is rebuilt). Men can't walk or strike through a standing piece, and are hard to hit close behind one. Infantry that find no way to the enemy hack at the piece in the way: quick on gates and palisades, very slow on stone. `TerrainDef.sandbags` is cover like a trench. The older `terrain.walls` stay indestructible.
 - **Units** (`static`, `siege`, `fortified`, `arc`, `minRange` on `UnitType`): bunker, MG bunker, MG nest, archer tower, trebuchet, catapult, ballista, battering ram, siege tower. One circle is one structure or machine (`crewServed`). Their AI is `World.machine` (aim and fire) and `World.siegeMove` (rams go for the gate, towers bridge the wall after 6 s, stone throwers aim at a wall in the way first).
@@ -158,6 +170,7 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Flags:** `public/art/flags/<name>.svg`, any proportions. For a picture, use `<name>.png` and set the faction's `flag: '<name>.png'`. `flagTint: true` replaces the colour `#7d1f5a` with the faction colour.
 - **Sounds:** files in `public/audio/`, listed in `sounds.json` by sound name, with optional `volume`. Names are listed in `public/audio/README.md`.
 - **Walls:** `public/art/works/{wall,palisade,gate,rubble,bridge,sandbags}.svg`, viewBox `0 0 64 64`, stretched along the line (x along, y across).
+- **Buildings:** `public/art/works/{house,dome-house,hut,church,mosque,dome-of-the-rock,citadel}.svg`, seen from above. Placed with `TerrainDef.buildings`; men walk round them.
 - **Music:** a YouTube link in the top bar, or `public/music/<file>.mp3` as named by the scenario's `music`.
 
 ## Battles
@@ -167,7 +180,7 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 | `thermopylae-1` | Thermopylae, days 1–2 | 2 men (5 as authored) | The Greeks hold until the time limit (570 s). The Medes and Cissians leave the field; the Immortals lose about 900 and are called back at 440 s. About 50 of the 300 Spartans are lost (about 150 at 5 men per circle, so that level is marked unbalanced). |
 | `thermopylae-3` | Thermopylae, last stand | 2 men (4 authored) | Leonidas falls in the open at 130 s, the Immortals arrive at 170 s, the Greeks go back through the wall to the hillock (about 1500, 930), the Thebans surrender, and the rest die there. The Persians win at the time limit (560 s) at the latest. |
 | `salamis` | Salamis, Sept 480 BC | 1 ship (Psyttaleia: 2 men) | The Greeks win at nightfall (620 s). About 100 Greek ships sunk or taken and 210 Persian, the rest of the King's fleet partly in flight. The Psyttaleia garrison is wiped out. |
-| `jerusalem` | Storming of Jerusalem, 13-15 July 1099 | 5 men (1 per engine) | The crusaders win by 640-720 s. The ram opens the outer wall, the north towers bridge at about 280 s, a south tower or ram gets in by about 370 s. About 1,600-2,000 crusaders and 3,500-4,200 defenders lost. No commander dies. Raymond's tower is often wrecked. |
+| `jerusalem` | Storming of Jerusalem, 13-15 July 1099 | 5 men (1 per engine) | The crusaders win by the time limit (720 s). The ram opens the outer wall, the north towers bridge at about 280 s, a south tower or ram gets in by about 370 s. About 1,600-2,000 crusaders and 3,500-4,200 defenders lost. No commander dies. Raymond's tower is often wrecked. |
 | `ice` | Battle on the Ice, 1242 | 1 man (2 authored) | The Rus win by about 440 s after the flank charges at 200 and 212 s. No one drowns. |
 | `ice-legend` | Battle on the Ice, legend | 1 man (2 authored) | As above, plus about 140 crusaders drowned. Almost no Rus drown. |
 | `desert-sabre` | Desert Sabre, 24-28 Feb 1991 | 100 men | Coalition wins at the ceasefire (400 s). About 900-1,300 coalition men lost, most of them Marines hit by the III Corps artillery; about 80,000 Iraqis surrender and 60,000 are lost. |
@@ -183,6 +196,13 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-29: Good for a lesson (group 2 of the testers' findings)
+- **What really happened:** a report opens when a battle ends: losses in the game beside those in history, what followed (Jerusalem's names the massacre), where the game differs, losses by division, the commanders' fates.
+- **Timeline** with jumps in both directions, and "Pause at key moments".
+- **Terrain:** Thermopylae is a real narrow pass (`build_terrain.py` raises the cliff at the mountain's foot, about 100 m from the sea at x = 1400). Slopes too steep to climb are drawn as grey rock. Inland maps are coloured from their own lowest ground. Jerusalem has houses, churches, the Dome of the Rock and al-Aqsa, and thicker walls.
+- **Texts:** captions say when they are only a source's story, a legend, or an event of the simulation. Each breach is announced once, with the wall's name. Shipka has a caption on the rocks and bodies thrown from the Eagle's Nest. Notes about files are gone from the briefings. The battle list is sorted by date.
+- **Briefing:** opening it pauses the battle, and its button says "Back to the battle".
 
 ### 2026-12-29: Accuracy and visibility (group 1 of the testers' findings)
 - **Losses:** withdrawn, fleeing and captured men no longer count as dead, in the side totals or the order of battle. See "Losses" under Divisions and commanders.

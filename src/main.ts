@@ -15,6 +15,8 @@ import { DETAIL, authoredMen, withMenPerCircle } from './scenarios/scale';
 import { decode, encode, newDoc, newId, toScenario, type BattleDoc } from './scenarios/custom';
 import { Editor } from './ui/editor';
 import { codes, saveCode } from './ui/store';
+import { buildReport, sideName } from './ui/report';
+import { Timeline, clock } from './ui/timeline';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -66,13 +68,26 @@ function resize() {
   labelCanvas.height = canvas.height;
 }
 
-function showCaption(text: string, seconds = 9) {
-  caption.textContent = text;
+/** `kind` says how sure the caption is: see ScenarioEvent.kind. 'sim' is something that happened in the game only. */
+function showCaption(text: string, seconds = 9, kind?: 'source' | 'legend' | 'sim') {
+  caption.replaceChildren(text);
+  if (kind) {
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + kind;
+    tag.textContent = { source: 'As the sources tell it', legend: 'Legend', sim: 'In this simulation' }[kind];
+    caption.prepend(tag);
+  }
   caption.classList.remove('hidden');
   captionTimer = seconds;
 }
 
+/** What was open before the briefing: whether closing it should start the battle again. */
+let resume = false;
+
 function showBriefing() {
+  resume = running;
+  if (running) setRunning(false);
+  $('bGo').textContent = world.time > 0 ? 'Back to the battle' : 'Begin';
   $('bTitle').textContent = scenario.title;
   $('bDate').textContent = scenario.date;
   $('bDesc').textContent = scenario.description;
@@ -118,20 +133,27 @@ function fillScenarioList() {
   const mine = document.createElement('optgroup');
   mine.label = 'My battles';
   mine.append(...[...customs.values()].map((d) => option(d.id, d.title)));
-  scenarioSel.replaceChildren(...SCENARIOS.map((s) => option(s.id, s.title)), ...(customs.size ? [mine] : []));
+  const eras = [...new Set(SCENARIOS.map((s) => s.era))].map((era) => {
+    const g = document.createElement('optgroup');
+    g.label = era;
+    g.append(...SCENARIOS.filter((s) => s.era === era).map((s) => option(s.id, s.title)));
+    return g;
+  });
+  scenarioSel.replaceChildren(...eras, ...(customs.size ? [mine] : []));
   if (scenario) scenarioSel.value = scenario.id;
 }
 
 function openEditor(doc: BattleDoc) {
   setRunning(false);
   music.stop();
-  for (const id of ['hud', 'briefing', 'banner', 'caption']) $(id).classList.add('hidden');
+  for (const id of ['hud', 'briefing', 'banner', 'caption', 'timeline', 'reportBox']) $(id).classList.add('hidden');
   void editor.open(doc);
 }
 
 function closeEditor() {
   editor.hide();
   $('hud').classList.remove('hidden');
+  $('timeline').classList.remove('hidden');
 }
 
 /** Builds what draws the battle from the current scenario and sim. */
@@ -186,7 +208,7 @@ async function loadScenario(id: string) {
   detailSel.replaceChildren(...levels.map((c) => {
     const o = document.createElement('option');
     o.value = String(c);
-    o.textContent = `${c === 1 ? '1 (every man)' : c}${c === authored ? ' (as authored)' : ''}${dt.rough?.includes(c) ? ' (losses unbalanced)' : ''}`;
+    o.textContent = `${c === 1 ? '1 (every man)' : c}${dt.rough?.includes(c) ? ' (losses less accurate)' : ''}`;
     return o;
   }));
   detailSel.value = String(per);
@@ -201,6 +223,10 @@ async function loadScenario(id: string) {
   }
   sim ??= new LocalSim(scenario);
   await show();
+  ended = false;
+  timeline.load(scenario);
+  $('reportBox').classList.add('hidden');
+  $('report').classList.add('hidden');
   updateHud();
   fitCamera();
   // Player-made battles have no authored camera: frame the armies rather than the whole map.
@@ -221,6 +247,54 @@ async function loadScenario(id: string) {
   $('loading').classList.add('hidden');
   showBriefing();
 }
+
+/** The battle's end has been announced. */
+let ended = false;
+let reportTimer = 0;
+
+function openReport() {
+  const w = world.winner;
+  const headline = w === null ? `at ${clock(world.time)}, still being fought` : w === -1 ? 'both armies destroyed' : `${sideName(scenario, w)} won`;
+  const next = SCENARIOS.find((s) => s.id === scenario.carryTo?.battle);
+  clearTimeout(reportTimer);
+  setRunning(false);
+  banner.classList.add('hidden');
+  $('reportBox').replaceChildren(buildReport(scenario, world, headline, {
+    again: () => { music.stop(); void loadScenario(scenario.id); },
+    close: () => $('reportBox').classList.add('hidden'),
+    next: next && w !== null ? { title: next.title.replace(/^.*· /, ''), go: () => { music.stop(); void loadScenario(next.id); } } : undefined,
+  }));
+  $('reportBox').classList.remove('hidden');
+}
+
+/** Jumps to a moment of the battle (event: the key moment's index, or -1). */
+async function jump(time: number, event: number) {
+  const s = sim;
+  if (!s || editor.active) return;
+  const from = world.time;
+  const was = jumping ? jumping.was : running;
+  const mine = jumping = { was };
+  setRunning(false);
+  $('briefing').classList.add('hidden');
+  $('reportBox').classList.add('hidden');
+  timeline.progress(time, from);
+  const ok = await s.seek(time, (t) => { if (jumping === mine) timeline.progress(time, t); });
+  if (jumping === mine) { jumping = null; timeline.progress(null); }
+  if (!ok || s !== sim) return;
+  const evs = scenario.events ?? [];
+  eventIdx = evs.findIndex((e) => e.at > world.time);
+  if (eventIdx < 0) eventIdx = evs.length;
+  if (world.winner === null) { ended = false; clearTimeout(reportTimer); banner.classList.add('hidden'); $('report').classList.add('hidden'); }
+  caption.classList.add('hidden');
+  updateHud(); oob.update();
+  if (event >= 0) { eventIdx = event + 1; showCaption(evs[event].text, 9, evs[event].kind); }
+  setRunning(was && !(event >= 0 && pauseChk.checked));
+}
+let jumping: { was: boolean } | null = null;
+const timeline = new Timeline($('timeline'), (t, e) => void jump(t, e));
+const pauseChk = $<HTMLInputElement>('pauseAt');
+pauseChk.checked = prefs.get('pauseAt', '0') === '1';
+pauseChk.onchange = () => prefs.set('pauseAt', pauseChk.checked ? '1' : '0');
 
 function setRunning(on: boolean) {
   running = on;
@@ -276,13 +350,14 @@ function updateHud() {
     }
     forcesEl.appendChild(losses);
   }
-  const m = Math.floor(world.time / 60), s = Math.floor(world.time % 60);
-  $('clock').textContent = `${m}:${String(s).padStart(2, '0')}`;
-  if (world.winner !== null && banner.classList.contains('hidden')) {
+  $('clock').textContent = clock(world.time);
+  if (!jumping) timeline.update(world.time);
+  if (world.winner !== null && !ended && !editor.active) {
+    ended = true;
     const names = world.factions.filter((f) => f.side === world.winner).map((f) => f.name);
     banner.replaceChildren(world.winner === -1 ? 'Mutual destruction' : `Victory: ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`);
     const small = document.createElement('small');
-    small.textContent = world.winText || `after ${m}:${String(s).padStart(2, '0')} of battle`;
+    small.textContent = world.winText || `after ${clock(world.time)} of battle`;
     banner.appendChild(small);
     const next = scenario.carryTo;
     if (next) {
@@ -293,6 +368,9 @@ function updateHud() {
       banner.appendChild(more);
     }
     banner.classList.remove('hidden');
+    $('report').classList.remove('hidden');
+    clearTimeout(reportTimer);
+    reportTimer = window.setTimeout(() => { if (ended && !editor.active) openReport(); }, 4500);
   }
 }
 
@@ -301,12 +379,13 @@ function updateCaptions(dt: number) {
   const evs = scenario.events ?? [];
   while (eventIdx < evs.length && evs[eventIdx].at <= world.time) {
     const e = evs[eventIdx++];
-    showCaption(e.text);
+    showCaption(e.text, 9, e.kind);
+    if (pauseChk.checked && e.at > 0) setRunning(false);
     if (e.sound === 'horn') audio.horn(0, 0.35);
     else if (e.sound === 'trumpet') audio.trumpet(0, 0.3);
     else if (e.sound === 'cry') audio.cry(0, 0.4, 14);
   }
-  while (world.messages.length) showCaption(world.messages.shift()!, 7);
+  while (world.messages.length) showCaption(world.messages.shift()!, 7, 'sim');
   if (captionTimer > 0) { captionTimer -= dt; if (captionTimer <= 0) caption.classList.add('hidden'); }
 }
 
@@ -425,8 +504,9 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
 playBtn.onclick = () => { $('briefing').classList.add('hidden'); setRunning(!running); };
-$('bGo').onclick = () => { $('briefing').classList.add('hidden'); setRunning(true); };
-$('info').onclick = () => showBriefing();
+$('bGo').onclick = () => { $('briefing').classList.add('hidden'); setRunning(world.time === 0 || resume); };
+$('report').onclick = openReport;
+$('info').onclick = () => { if ($('briefing').classList.contains('hidden')) showBriefing(); else $('bGo').click(); };
 $('edit').onclick = () => openEditor(structuredClone(customs.get(scenario.id) ?? newDoc()));
 $('restart').onclick = () => { music.stop(); void loadScenario(scenario.id); };
 speedSel.onchange = () => { speed = parseFloat(speedSel.value); };
@@ -546,7 +626,7 @@ async function start() {
     if (keys.has('d') || keys.has('arrowright')) cam.x += pan;
     if (keys.has('w') || keys.has('arrowup')) cam.y -= pan;
     if (keys.has('s') || keys.has('arrowdown')) cam.y += pan;
-    if (running) {
+    if (running && !jumping) {
       acc += dt * speed;
       // Never let the simulation fall more than a few steps behind: if it can't keep up, the battle slows down.
       acc = Math.min(acc, 12 / 30);

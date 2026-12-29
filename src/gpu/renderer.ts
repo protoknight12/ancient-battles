@@ -39,7 +39,7 @@ export class Renderer {
   private atlasMask!: GPUTexture;
   private sampler!: GPUSampler;
   private world!: World;
-  private relief = { contourStep: 10, rampScale: 1 };
+  private relief = { contourStep: 10, rampScale: 1, base: 0 };
   showContours = true;
   showProvinces = true;
   /** Province under the mouse (brightened), or -1. */
@@ -65,7 +65,7 @@ export class Renderer {
       device: this.device, format: this.format, alphaMode: 'opaque',
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-    this.uniform = this.device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.uniform = this.device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.provBuf = this.device.createBuffer({ size: (4 + MAX_PROVINCES * 4) * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.sampler = this.device.createSampler({
       magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4,
@@ -157,8 +157,10 @@ export class Renderer {
     let minH = Infinity, maxH = -Infinity;
     for (let i = 0; i < t.elevation.length; i++) { const h = t.elevation[i]; if (h < minH) minH = h; if (h > maxH) maxH = h; }
     const relief = maxH - Math.max(minH, t.seaLevel);
-    // Flat maps get stretched colours so small rises still read as height.
+    // Flat maps get stretched colours so small rises still read as height. Inland maps are coloured from their lowest ground
+    // up: counted from the sea, all of Jerusalem would be one shade of brown.
     this.relief = {
+      base: minH > t.seaLevel ? minH - t.seaLevel : 0,
       contourStep: relief > 800 ? 50 : relief > 300 ? 20 : relief > 80 ? 10 : relief > 25 ? 2 : 1,
       rampScale: Math.min(30, Math.max(1, 350 / Math.max(relief, 1))),
     };
@@ -218,6 +220,7 @@ export class Renderer {
       cam.x, cam.y, cw, ch, t.width, t.height, t.cols, t.rows,
       cam.zoom, time, t.seaLevel, contourStep, this.showContours ? 1 : 0, t.frozen ? 1 : 0, tr.iceCols, tr.iceRows,
       rampScale, this.showProvinces ? 1 : 0, this.hoverProvince, 1 / (t.mapScale ?? 1),
+      this.relief.base, t.maxSlope ?? 0.6, 0, 0,
     ]));
 
     // Build instances: fallen first, then walls, living units, projectiles, flags.
@@ -227,7 +230,7 @@ export class Renderer {
     const tiles = (x1: number, y1: number, x2: number, y2: number) => Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / WORK_TILE));
     const workTiles = w.terrain.works.pieces.reduce((n, p) => n + tiles(p.x1, p.y1, p.x2, p.y2) + 1, 0)
       + sandbags.reduce((n, [x1, y1, x2, y2]) => n + tiles(x1, y1, x2, y2), 0);
-    const total = workTiles + w.n * 4 + walls.length + trenches.length + (t.wire ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / WIRE_PIECE), 0) + (w.scenario.gas ? GAS_COLS * GAS_ROWS : 0) + w.pCount * 2 + MAX_PUFFS + w.regiments.length + 8
+    const total = workTiles + (t.buildings?.length ?? 0) + w.n * 4 + walls.length + trenches.length + (t.wire ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / WIRE_PIECE), 0) + (w.scenario.gas ? GAS_COLS * GAS_ROWS : 0) + w.pCount * 2 + MAX_PUFFS + w.regiments.length + 8
       + (w.scenario.naval ? CRESTS + MAX_SWIMMERS : 0) + (w.ship.length > 1 ? w.n * 3 : 0);
     // Maps drawn at a reduced scale can draw the soldiers bigger so they stay visible.
     const S = CELL_M * (w.scenario.spriteScale ?? 1);
@@ -265,16 +268,22 @@ export class Renderer {
         push(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, len, 3.5, Math.atan2(y2 - y1, x2 - x1), this.atlas.wireCell, [1, 1, 1], 4, 0, 1);
       }
     }
+    for (const b of t.buildings ?? []) {
+      if (!vis(b.x, b.y)) continue;
+      const kinds = this.atlas.buildingCells[b.kind];
+      push(b.x, b.y, b.w, b.h, b.rot ?? 0, kinds, [1, 1, 1], 4, 0, 1);
+    }
     for (const wl of walls) {
       const [x1, y1, x2, y2] = wl;
       push((x1 + x2) / 2, (y1 + y2) / 2, Math.hypot(x2 - x1, y2 - y1), 1.6, Math.atan2(y2 - y1, x2 - x1), this.atlas.wallCell, [1, 1, 1], 4, 0, 1);
     }
     // Sandbags and fortifications, tiled along their lines.
+    const dpr = this.canvas.width / (this.canvas.clientWidth || this.canvas.width);
     const run = (x1: number, y1: number, x2: number, y2: number, kind: keyof typeof WORK_THICK) => {
       const n = tiles(x1, y1, x2, y2), len = Math.hypot(x2 - x1, y2 - y1) / n, ang = Math.atan2(y2 - y1, x2 - x1);
       for (let i = 0; i < n; i++) {
         const f = (i + 0.5) / n, x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f;
-        if (vis(x, y)) push(x, y, len * 1.04, Math.max(WORK_THICK[kind], 3 / cam.zoom), ang, this.atlas.workCells[kind], [1, 1, 1], 4, 0, 1);
+        if (vis(x, y)) push(x, y, len * 1.04, Math.max(WORK_THICK[kind], (kind === 'sandbags' ? 3 : 5) * dpr / cam.zoom), ang, this.atlas.workCells[kind], [1, 1, 1], 4, 0, 1);
       }
     };
     for (const [x1, y1, x2, y2] of sandbags) run(x1, y1, x2, y2, 'sandbags');

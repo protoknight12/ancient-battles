@@ -29,7 +29,8 @@
             <option value="8">8×</option>
           </select>
         </label>
-        <button id="info" title="Briefing">ⓘ</button>
+        <button id="info" title="About this battle">ⓘ</button>
+        <button id="report" class="hidden" title="What really happened">📜<span class="wide"> What really happened</span></button>
         <button id="edit" title="Make your own battle (or edit the one shown, if it is yours)">✎<span class="wide"> Create</span></button>
         <button id="settings" title="Settings">⚙</button>
         <button id="hideUi" title="Hide the interface (H)">⛶<span class="wide"> Hide UI</span></button>
@@ -39,6 +40,7 @@
         <label><input type="checkbox" id="contours" checked /> Contours</label>
         <label title="Province borders, names on hover and region names"><input type="checkbox" id="provinces" checked /> Provinces</label>
         <label title="Commanders' names on the map"><input type="checkbox" id="commanders" checked /> Commanders</label>
+        <label title="Stop at every key moment, to talk about it"><input type="checkbox" id="pauseAt" /> Pause at key moments</label>
         <label title="Battle sounds"><input type="checkbox" id="sound" checked /> Sound</label>
         <input type="range" id="volume" min="0" max="1" step="0.05" value="0.7" title="Sound volume" />
         <label title="Play music when the battle starts"><input type="checkbox" id="music" checked /> Music</label>
@@ -56,6 +58,7 @@
   </div>
   <div id="editor" class="hidden"></div>
   <button id="showUi" title="Show the interface (H)">☰</button>
+  <div id="timeline"></div>
   <div id="caption" class="hidden"></div>
   <div id="banner" class="hidden"></div>
   <div id="briefing" class="hidden">
@@ -68,6 +71,7 @@
       <button id="bGo">Begin</button>
     </div>
   </div>
+  <div id="reportBox" class="hidden"></div>
   <div id="ytbox" class="hidden"><div class="player"></div></div>
   <div id="loading">Loading…</div>
   <div id="error" class="hidden"></div>

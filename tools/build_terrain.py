@@ -110,6 +110,19 @@ def thermopylae(folder, out_dir):
     h[~sea] = np.maximum(h[~sea], 0.2)
     h[sea] = -np.minimum(0.5 + dist[sea] * 0.06, 18.0)
     h = ndimage.gaussian_filter(h, 0.8)
+    # The cliffs. Herodotus (7.176) has a steep, unclimbable mountain on one side of the road and the sea on the other.
+    # At 30 m a sample the DEM smooths the foot of that mountain into a ramp, so a scarp is put back along it, and the
+    # pass closes in at the Middle Gate (about 100 m between cliff and sea at x = 1400). The line is a reconstruction.
+    foot = np.interp(np.arange(h.shape[1]) * w / (h.shape[1] - 1),
+                     [700, 900, 1050, 1150, 1250, 1320, 1400, 1450, 1490, 1540, 1600, 1660, 1760],
+                     [1330, 1185, 1120, 1075, 1040, 1014, 1005, 1010, 1040, 1035, 990, 980, 1010])
+    y = (np.arange(h.shape[0]) * ht / (h.shape[0] - 1))[:, None]
+    rough = detail(h.shape, 11, 9.0)
+    d = y - foot[None, :] + rough
+    step = np.clip(d / 26.0, 0, 1)
+    step = step * step * (3 - 2 * step)
+    fade = np.interp(np.arange(h.shape[1]) * w / (h.shape[1] - 1), [700, 950, 1620, 1760], [0, 1, 1, 0])[None, :]
+    h += 48.0 * step * fade * np.clip(1 - (d - 120) / 500.0, 0, 1)
     save(out_dir, "thermopylae", h, w, ht, 0.0, {"box": box, "ancientShoreAt": SHORE})
 
 def peipus(folder, out_dir):

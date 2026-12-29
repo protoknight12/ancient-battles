@@ -188,9 +188,9 @@ export async function thermopylaeDay1(): Promise<Scenario> {
     ],
     events: [
       { at: 0, text: 'The Greeks hold the narrows in front of the old Phocian wall. Xerxes sends the Medes and Cissians to bring them to him alive.', sound: 'horn' },
-      { at: 60, text: '"Our arrows will blot out the sun." "Then we shall fight in the shade." (Dienekes, Herodotus 7.226)' },
+      { at: 60, text: '"Our arrows will blot out the sun." "Then we shall fight in the shade." (Dienekes, Herodotus 7.226)', kind: 'source' },
       { at: 230, text: 'The Medes are beaten back. Xerxes recalls them and sends in Hydarnes and the Immortals.', sound: 'horn' },
-      { at: FEIGN, text: 'The Spartans turn as if in flight, drawing the Persians on...', sound: 'trumpet' },
+      { at: FEIGN, text: 'The Spartans turn as if in flight, drawing the Persians on...', sound: 'trumpet', kind: 'source' },
       { at: FEIGN + 12, text: '...then wheel about and cut down their disordered pursuers.', sound: 'cry' },
       { at: RECALL, text: 'The Immortals fare no better and withdraw. The second day ends the same way.', sound: 'horn' },
     ],
@@ -271,7 +271,7 @@ export async function thermopylaeDay3(): Promise<Scenario> {
     ],
     events: [
       { at: 0, text: 'Dawn on the third day. Leonidas leads the last Greeks out beyond the wall into the wider part of the pass.', sound: 'trumpet' },
-      { at: LEONIDAS, text: 'Leonidas falls. The two sides fight over his body, and Herodotus says the Greeks drive the Persians back four times to recover it.', sound: 'cry' },
+      { at: LEONIDAS, text: 'Leonidas falls. The two sides fight over his body, and Herodotus says the Greeks drive the Persians back four times to recover it.', sound: 'cry', kind: 'source' },
       { at: BEHIND, text: 'Behind the Greeks, Hydarnes and the Immortals come down from the Anopaia path.', sound: 'horn' },
       { at: BACK, text: 'Caught between two armies, the Greeks fall back through the wall to the hillock behind it.', sound: 'trumpet' },
       { at: BACK + 45, text: 'The Thebans break away and surrender, holding out their hands.' },
