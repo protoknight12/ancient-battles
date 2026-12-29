@@ -13,6 +13,8 @@ input[type=range] { width: 70px; }
 .force { display: flex; align-items: center; gap: 8px; }
 .force .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #000; }
 .force .count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.losses { font-size: 11.5px; color: #c9bfa8; max-width: 300px; }
+.losses:empty { display: none; }
 .side-head { margin-top: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #b9a477; }
 button, select { background: #2c261c; color: #eee; border: 1px solid #7a6440; border-radius: 4px; padding: 4px 10px; font: inherit; cursor: pointer; }
 button:hover { background: #3c3424; }
@@ -76,6 +78,8 @@ label { display: flex; align-items: center; gap: 4px; }
 .cmd-marker.fallen { border-color: #776; color: #bbb; background: rgba(20, 18, 14, 0.6); }
 .cmd-marker.fallen::after { border-top-color: #776; }
 .cmd-marker.captive { border-color: #888; color: #ccc; font-style: italic; }
+.cmd-marker.dot:not(:hover) { padding: 2px; }
+.cmd-marker.dot:not(:hover) .cname { display: none; }
 .cmd-marker:hover { z-index: 2; border-color: #fff0b8; }
 #cmdCard { position: fixed; z-index: 20; max-width: 320px; background: rgba(24, 21, 15, 0.96); border: 1px solid #c9a55a; border-radius: 6px; padding: 8px 12px; font-size: 13px; line-height: 1.4; pointer-events: none; }
 #cmdCard .cc-name { font: 600 17px Georgia, serif; }
@@ -91,7 +95,7 @@ label { display: flex; align-items: center; gap: 4px; }
 #bCmds .b-cmd .role { color: #a99b80; font-size: 12.5px; margin-left: 6px; }
 #hud { z-index: 4; }
 .side-head.total { display: flex; font-size: 12px; }
-.side-head.total .count { margin-left: auto; color: #eee; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.side-head.total .count { white-space: nowrap; margin-left: auto; color: #eee; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 #briefing { z-index: 10; }
 #caption, #banner { z-index: 5; }
 
@@ -131,7 +135,7 @@ button.on { background: #6a5428; border-color: #c9a55a; }
 body.noui #showUi { display: block; }
 body.noui :is(#hud, #editor, #caption, #banner, #provTip, #cmdLayer, #cmdCard) { display: none !important; }
 
-/* Phones: compact HUD with big touch targets; the order of battle is hidden. */
+/* Phones: compact HUD with big touch targets; the order of battle starts folded and opens over the full width. */
 @media (max-width: 760px) {
   #hud { flex-direction: column; align-items: stretch; top: 6px; left: 6px; right: 6px; gap: 4px; }
   .bar { gap: 5px; padding: 5px 6px; font-size: 13px; }
@@ -144,9 +148,15 @@ body.noui :is(#hud, #editor, #caption, #banner, #provTip, #cmdLayer, #cmdCard) {
   #settingsBar { gap: 10px; }
   #settingsBar label { min-height: 32px; }
   #youtube { width: 100%; font-size: 16px; }
-  .col.right { min-width: 0; max-width: none; align-self: flex-start; }
+  .col.right { min-width: 0; max-width: none; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  /* A bigger spot to tap on the map, without a bigger tag. */
+  .cmd-marker::before { content: ''; position: absolute; inset: -9px -6px; }
   #forces { min-width: 0; font-size: 12px; padding: 5px 8px; }
-  #oob { display: none; }
+  #oob { font-size: 13px; padding: 5px 8px; max-height: 45vh; }
+  #oob:has(.oob-body:not(.hidden)) { flex: 1 0 100%; box-sizing: border-box; }
+  .oob-head { gap: 8px; }
+  .oob-drow, .oob-reg { padding: 5px 0; }
+  .oob-dcmd .cmd { padding: 4px 0; }
   #caption { bottom: 10px; font-size: 14px; width: max-content; max-width: 92vw; padding: 6px 10px; }
   #banner { font-size: 24px; padding: 12px 18px; max-width: 90vw; }
   #briefing .card { max-width: 92vw; max-height: 88vh; padding: 14px 16px; font-size: 14px; }
@@ -155,4 +165,20 @@ body.noui :is(#hud, #editor, #caption, #banner, #provTip, #cmdLayer, #cmdCard) {
   #editor button, #editor select { padding: 7px 8px; }
   /* 16px stops phones zooming the page when a field is tapped. */
   .ed-body input, .ed-body textarea, .ed-body select { font-size: 16px; }
+}
+
+/* Phones held sideways: the panels stay side by side, but small. */
+@media (min-width: 761px) and (max-height: 500px) {
+  #hud { top: 6px; left: 6px; right: 6px; gap: 6px; }
+  .bar { gap: 5px; padding: 4px 6px; font-size: 13px; }
+  #scenario { max-width: 190px; }
+  .wide, .speed span, #youtube + span { display: none; }
+  button, select { padding: 7px 9px; }
+  .col.right { min-width: 0; max-width: 260px; }
+  #forces { min-width: 0; font-size: 12px; padding: 5px 8px; }
+  #oob { padding: 5px 8px; max-height: calc(100vh - 90px); box-sizing: border-box; }
+  .oob-drow, .oob-reg { padding: 5px 0; }
+  .cmd-marker::before { content: ''; position: absolute; inset: -9px -6px; }
+  #caption { bottom: 8px; font-size: 14px; max-width: 70vw; padding: 5px 10px; }
+  #banner { font-size: 24px; padding: 10px 18px; }
 }

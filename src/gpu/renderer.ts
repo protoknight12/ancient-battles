@@ -388,15 +388,18 @@ export class Renderer {
         if (d && vis(x, y)) push(x, y, sz, sz, n + w.time * 0.15 * (n % 2 ? 1 : -1), this.atlas.gasCell, [1, 1, 1], 2, 0, 0.6 * d);
       }
     }
-    // Each regiment's banner is carried just behind its rear rank. It is drawn
-    // about 40 px tall when zoomed out and about 3.5 m tall when zoomed in.
-    const flagM = Math.max(3.5, 40 / cam.zoom);
+    // Each regiment's banner is carried just behind its rear rank. It is drawn about 26 px (CSS) tall when zoomed out and
+    // about 3.5 m tall when zoomed in. Where banners of one faction would overlap, one stands for them all.
+    const flagM = Math.max(3.5, (26 * this.canvas.width / (this.canvas.clientWidth || this.canvas.width)) / cam.zoom);
+    const flags: { f: number; x: number; y: number }[] = [];
     for (const r of w.regiments) {
       if (r.alive === 0 || r.routed || r.surrendered || !r.arrived) continue;
       const f = w.factions[r.faction];
       const cell = this.atlas.flagCell.get(flagKey(f))!;
       const depth = (Math.ceil(r.alive / Math.max(1, r.def.width)) * r.spacing) / 2 + 1.5;
       const bx = r.cx - Math.cos(r.facing) * depth, by = r.cy - Math.sin(r.facing) * depth;
+      if (flags.some((o) => o.f === r.faction && Math.abs(o.x - bx) < flagM && Math.abs(o.y - by) < flagM)) continue;
+      flags.push({ f: r.faction, x: bx, y: by });
       push(bx + flagM * 0.42, by - flagM * 0.48, flagM, flagM, 0, cell, [1, 1, 1], 3, 0, 1);
     }
 

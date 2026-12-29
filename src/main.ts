@@ -8,8 +8,10 @@ import { Music, parseYouTube } from './audio/music';
 import { Provinces } from './map/provinces';
 import { drawRegionLabels } from './map/labels';
 import { State } from './sim/world';
-import { OrderOfBattle } from './ui/oob';
-import { DETAIL, withMenPerCircle } from './scenarios/scale';
+import { OrderOfBattle, roomy } from './ui/oob';
+import { listMen, survivors, withSurvivors, type Survivors } from './scenarios/carry';
+import { lossesText, newTally } from './sim/view';
+import { DETAIL, authoredMen, withMenPerCircle } from './scenarios/scale';
 import { decode, encode, newDoc, newId, toScenario, type BattleDoc } from './scenarios/custom';
 import { Editor } from './ui/editor';
 import { codes, saveCode } from './ui/store';
@@ -141,12 +143,32 @@ async function show() {
   oob.setScenario(scenario, world);
 }
 
+/** Frames `span` metres round (x, y) in the part of the screen the panels leave free, no closer than `maxZoom` (CSS px per metre). */
+function frameView(x: number, y: number, span: [number, number], maxZoom = Infinity) {
+  const W = canvas.clientWidth, H = canvas.clientHeight, dpr = canvas.width / W;
+  const hidden = $('hud').classList.contains('hidden') || document.body.classList.contains('noui');
+  const [left, right] = [...document.querySelectorAll('#hud .col')].map((c) => c.getBoundingClientRect());
+  // Free below the panels, or beside the right-hand one: whichever shows the ground larger. The captions run along the bottom.
+  const bottom = H - Math.min(80, H * 0.12);
+  const areas = hidden ? [{ x1: W, y0: 0 }] : [{ x1: W, y0: Math.max(left.bottom, right.bottom) }];
+  if (!hidden && right.left > W * 0.4) areas.push({ x1: right.left, y0: left.bottom });
+  const zoomIn = (a: { x1: number; y0: number }) => Math.min(a.x1 / span[0], (bottom - a.y0) / span[1]);
+  const a = areas.reduce((p, q) => (zoomIn(q) > zoomIn(p) ? q : p));
+  const zoom = Math.max(0.02, Math.min(maxZoom, zoomIn(a)));
+  cam.zoom = zoom * dpr;
+  cam.x = x + (W / 2 - a.x1 / 2) / zoom;
+  cam.y = y + (H / 2 - (a.y0 + bottom) / 2) / zoom;
+}
+
 function fitCamera() {
-  const t = scenario.terrain;
-  const dpr = canvas.width / canvas.clientWidth;
-  cam.x = scenario.camera?.x ?? t.width / 2;
-  cam.y = scenario.camera?.y ?? t.height / 2;
-  cam.zoom = (scenario.camera?.zoom ?? Math.min(canvas.clientWidth / t.width, canvas.clientHeight / t.height)) * dpr;
+  const t = scenario.terrain, c = scenario.camera;
+  if (c) frameView(c.x, c.y, c.span ?? [900 / c.zoom, 540 / c.zoom], c.zoom);
+  else frameView(t.width / 2, t.height / 2, [t.width, t.height]);
+}
+
+/** Survivors of the battle before this one, saved when it ended (Scenario.carryTo). */
+function savedSurvivors(id: string): Survivors | undefined {
+  try { return JSON.parse(prefs.get('carry:' + id, 'null')) ?? undefined; } catch { return undefined; }
 }
 
 async function loadScenario(id: string) {
@@ -156,7 +178,7 @@ async function loadScenario(id: string) {
   const entry = custom ? { id, make: async () => toScenario(custom) } : SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0];
   scenario = await entry.make();
   // Men per circle: the player's saved choice for this battle, else the battle's default (never coarser than authored).
-  const authored = Math.max(...scenario.regiments.filter((r) => r.unitType !== 'krupp-gun' && r.unitType !== 'la-hitte-gun').map((r) => r.menPerUnit ?? 1), 1);
+  const authored = authoredMen(scenario);
   const dt = DETAIL[entry.id] ?? { def: authored, ok: [authored] };
   const levels = [...new Set([...dt.ok, ...(dt.rough ?? [])])].filter((c) => c <= authored).sort((a, b) => a - b);
   const saved = parseFloat(prefs.get('per:' + entry.id, '0'));
@@ -169,22 +191,23 @@ async function loadScenario(id: string) {
   }));
   detailSel.value = String(per);
   detailSel.disabled = levels.length < 2;
-  scenario = withMenPerCircle(scenario, per);
+  const carried = custom ? undefined : savedSurvivors(entry.id);
+  scenario = withSurvivors(withMenPerCircle(scenario, per), carried);
+  if (carried) scenario.notes = [`These are the men who came through the battle before this one, as you last watched it: ${listMen(carried)}.`, ...(scenario.notes ?? [])];
   sim?.dispose();
   sim = null;
   if (useWorker) {
-    try { sim = await WorkerSim.start(scenario, entry.id, per, custom); } catch (err) { console.warn('Simulation worker unavailable, running on the main thread:', err); }
+    try { sim = await WorkerSim.start(scenario, entry.id, per, custom, carried); } catch (err) { console.warn('Simulation worker unavailable, running on the main thread:', err); }
   }
   sim ??= new LocalSim(scenario);
   await show();
+  updateHud();
   fitCamera();
   // Player-made battles have no authored camera: frame the armies rather than the whole map.
   if (custom?.regiments.length) {
     const xs = custom.regiments.map((r) => r.x), ys = custom.regiments.map((r) => r.y);
     const x0 = Math.min(...xs) - 80, x1 = Math.max(...xs) + 80, y0 = Math.min(...ys) - 80, y1 = Math.max(...ys) + 80;
-    cam.x = (x0 + x1) / 2;
-    cam.y = (y0 + y1) / 2;
-    cam.zoom = Math.min(canvas.width / (x1 - x0), canvas.height / (y1 - y0));
+    frameView((x0 + x1) / 2, (y0 + y1) / 2, [x1 - x0, y1 - y0]);
   }
   eventIdx = 0;
   banner.classList.add('hidden');
@@ -224,14 +247,20 @@ function updateHud() {
     if (scenario.sideNames) head.textContent = scenario.sideNames[side] ?? head.textContent;
     else if (sides.length === 2) head.textContent = side === 0 ? scenario.factions.find((f) => f.side === 0)!.name.split(' ')[0] + ' side' : scenario.factions.find((f) => f.side === 1)!.name.split(' ')[0] + ' side';
     forcesEl.appendChild(head);
+    const total = newTally();
+    for (const st of stats) if (st.faction.side === side) for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += st[k];
+    // Under the strengths: what became of the men who are gone.
+    const losses = document.createElement('div');
+    losses.className = 'losses';
+    losses.textContent = lossesText(total, !!scenario.naval);
     if (scenario.divisions?.length) {
       // The order of battle below lists the divisions; here just the side's total.
-      let men = 0, alive = 0;
-      for (const st of stats) if (st.faction.side === side) { men += st.men; alive += st.menAlive; }
+      const { men, menAlive: alive } = total;
       head.classList.add('total');
       const count = document.createElement('span'); count.className = 'count';
       count.textContent = `${alive.toLocaleString()} / ${men.toLocaleString()}${scenario.naval ? ' ships' : ''}`;
       head.appendChild(count);
+      forcesEl.appendChild(losses);
       continue;
     }
     for (const s of stats.filter((st) => st.faction.side === side)) {
@@ -245,6 +274,7 @@ function updateHud() {
       row.append(sw, name, count);
       forcesEl.appendChild(row);
     }
+    forcesEl.appendChild(losses);
   }
   const m = Math.floor(world.time / 60), s = Math.floor(world.time % 60);
   $('clock').textContent = `${m}:${String(s).padStart(2, '0')}`;
@@ -254,6 +284,14 @@ function updateHud() {
     const small = document.createElement('small');
     small.textContent = world.winText || `after ${m}:${String(s).padStart(2, '0')} of battle`;
     banner.appendChild(small);
+    const next = scenario.carryTo;
+    if (next) {
+      const left = survivors(world);
+      prefs.set('carry:' + next.battle, JSON.stringify(left));
+      const more = document.createElement('small');
+      more.textContent = `${listMen(left)} fight on in "${SCENARIOS.find((s) => s.id === next.battle)?.title}".`;
+      banner.appendChild(more);
+    }
     banner.classList.remove('hidden');
   }
 }
@@ -395,7 +433,7 @@ speedSel.onchange = () => { speed = parseFloat(speedSel.value); };
 // Settings row: open by default on a computer, folded away on a phone.
 const settingsBar = $('settingsBar');
 const showSettings = (on: boolean) => { settingsBar.classList.toggle('hidden', !on); $('settings').classList.toggle('on', on); };
-showSettings(prefs.get('settings', window.innerWidth > 760 ? '1' : '0') === '1');
+showSettings(prefs.get('settings', roomy() ? '1' : '0') === '1');
 $('settings').onclick = () => {
   const on = settingsBar.classList.contains('hidden');
   showSettings(on);
@@ -406,7 +444,7 @@ const setUiHidden = (on: boolean) => { document.body.classList.toggle('noui', on
 $('hideUi').onclick = () => setUiHidden(true);
 $('showUi').onclick = () => setUiHidden(false);
 forcesEl.onclick = () => forcesEl.classList.toggle('mini');
-forcesEl.classList.toggle('mini', window.innerWidth <= 760);
+forcesEl.classList.toggle('mini', window.innerWidth <= 760 || window.innerHeight <= 500);
 const provChk = $<HTMLInputElement>('provinces');
 provChk.checked = prefs.get('provinces', '1') === '1';
 showProvinces = renderer.showProvinces = provChk.checked;
@@ -487,7 +525,11 @@ async function start() {
   const shared = await openSharedLink();
   fillScenarioList();
   resize();
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => {
+    resize();
+    // Turning a phone before the battle starts frames it again.
+    if (scenario && world && world.time === 0 && !editor.active) fitCamera();
+  });
   await loadScenario(shared ?? prefs.get('scenario', SCENARIOS[0].id));
   window.addEventListener('hashchange', async () => {
     const id = await openSharedLink();

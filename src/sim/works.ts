@@ -8,6 +8,8 @@ import type { WorkDef, WorkKind } from './types';
 const PIECE = 16;
 /** Cell size of the lookup grid in metres. */
 const CELL = 32;
+/** Two free wall ends this close (metres) have a gateway between them. */
+const OPENING = 40;
 
 /** Hit points of one piece, and the share of a man's melee blow that does anything to it. */
 export const WORK_STATS: Record<WorkKind, { hp: number; hack: number; width: number }> = {
@@ -32,6 +34,8 @@ export class Works {
   /** Bumped whenever a piece falls or is bridged. */
   version = 0;
   private cells = new Map<number, number[]>();
+  /** Middles of the gateways left open between two lines (free ends facing each other within OPENING metres). */
+  private openings: [number, number][] = [];
 
   constructor(defs: WorkDef[] = []) {
     for (const d of defs) {
@@ -45,6 +49,11 @@ export class Works {
       }
     }
     this.state = new Uint8Array(this.pieces.length);
+    const ends = defs.flatMap((d, k) => [{ k, x: d.x1, y: d.y1 }, { k, x: d.x2, y: d.y2 }]);
+    const free = ends.filter((a) => !ends.some((b) => b.k !== a.k && Math.hypot(a.x - b.x, a.y - b.y) < 2));
+    free.forEach((a, i) => {
+      for (const b of free.slice(i + 1)) if (a.k !== b.k && Math.hypot(a.x - b.x, a.y - b.y) < OPENING) this.openings.push([(a.x + b.x) / 2, (a.y + b.y) / 2]);
+    });
     this.pieces.forEach((p, i) => {
       for (let cy = Math.floor((Math.min(p.y1, p.y2) - 4) / CELL); cy <= Math.floor((Math.max(p.y1, p.y2) + 4) / CELL); cy++) {
         for (let cx = Math.floor((Math.min(p.x1, p.x2) - 4) / CELL); cx <= Math.floor((Math.max(p.x1, p.x2) + 4) / CELL); cx++) {
@@ -93,12 +102,16 @@ export class Works {
     return [(p.x1 + p.x2) / 2, (p.y1 + p.y2) / 2];
   }
 
-  /** The nearest way through (breach or bridge) within `max` metres, or null. */
+  /** The nearest way through (gateway, breach or bridge) within `max` metres, or null. */
   gap(x: number, y: number, max: number): [number, number] | null {
     let best: [number, number] | null = null, bd = max * max;
     for (let i = 0; i < this.pieces.length; i++) {
       if (this.state[i] === WorkState.Standing) continue;
       const m = this.mid(i), d = (m[0] - x) ** 2 + (m[1] - y) ** 2;
+      if (d < bd) { bd = d; best = m; }
+    }
+    for (const m of this.openings) {
+      const d = (m[0] - x) ** 2 + (m[1] - y) ** 2;
       if (d < bd) { bd = d; best = m; }
     }
     return best;

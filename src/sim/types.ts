@@ -184,6 +184,8 @@ export interface RegimentDef {
   /** The commander died in this battle in history, so the simulation may kill him.
    *  Without it he is only ever wounded. */
   commanderFalls?: boolean;
+  /** When he died, in battle seconds: he is only wounded before this and falls at it. Needs commanderFalls. */
+  commanderFallsAt?: number;
   /** Id of the DivisionDef this regiment belongs to (Scenario.divisions). */
   division?: string;
   /** Regiment is hidden and inactive until this time (arrives at its position). */
@@ -340,7 +342,13 @@ export interface Scenario {
   ambience?: 'sea' | 'wind' | 'ice';
   /** Side that wins when time runs out (e.g. defenders holding a pass). */
   timeLimit?: { seconds: number; winner: number; text: string };
-  camera?: { x: number; y: number; zoom: number };
+  /**
+   * Opening view: the point to centre on and the closest zoom (CSS px per metre). `span` is the width and height in metres
+   * that must be visible beside the panels; smaller screens zoom out to fit it. Left out, it is what the zoom shows on a laptop.
+   */
+  camera?: { x: number; y: number; zoom: number; span?: [number, number] };
+  /** Regiments whose survivors fight on, at their remaining strength, under the same name in another battle. */
+  carryTo?: { battle: string; regiments: string[] };
   /** Named provinces and regions shown on the map. */
   provinces?: ProvinceMapDef;
   /** Multiplies every unit's speed, to compress long marches (e.g. 3 = marches take a third of the time). */

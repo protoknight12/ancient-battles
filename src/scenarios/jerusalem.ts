@@ -188,7 +188,7 @@ export function buildJerusalem(meta: HeightmapMeta, elevation: Float32Array): Sc
       'After three years on the road the First Crusade stands before Jerusalem with no time to starve it out: an Egyptian army is coming. ' +
       'With timber brought up from the ships at Jaffa it builds siege towers, a ram and mangonels. Godfrey attacks the north wall and Raymond attacks from Mount Zion.',
     notes: [
-      'One circle stands for 5 men, or one siege engine, tower or wall turret. Two days of assault are compressed into ten minutes.',
+      'One circle stands for {men}, or one siege engine, tower or wall turret. Two days of assault are compressed into ten minutes.',
       'The crusaders had about 1,300 knights and 12,500 foot when they arrived; fewer were still fit by July. The garrison is not recorded: a few thousand men with 400 picked Egyptian horse is the usual estimate.',
       'There were no counterweight trebuchets yet: both sides threw stones with man-powered mangonels, drawn here as catapults. The defenders also used fire against the towers, which the game does not show.',
       'The walls follow today\'s Old City except in the south, where the Fatimid wall left Mount Zion outside. The exact places of the towers, gates and camps are approximate.',

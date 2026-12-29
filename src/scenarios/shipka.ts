@@ -69,30 +69,30 @@ export const COMMANDERS_1877: CommanderDef[] = [
     fate: 'Survived; the peak of St Nicholas is called Stoletov Peak today.' },
   { name: 'Maj Gen Valerian Derozhinsky', title: 'Commander of the Orel and Bryansk regiments and the batteries',
     bio: 'Derozhinsky (spelled Dzerzhinsky in some Western books) directed the defence of the pass on the first days, with the Orel and Bryansk regiments and the artillery. Sources differ on exactly who held overall command on each day.',
-    fate: 'Mortally wounded on Wooded Hill in the fighting after 24 August; he died of his wounds.' },
+    fate: 'Mortally wounded on 25 August during the attack on Wooded Hill and Bald Mountain; he died the same day.' },
   { name: 'Maj Gen Mikhail Dragomirov', title: 'Commander of the 14th Infantry Division', life: '1830-1905',
-    bio: 'A famous military teacher and a staff officer of the Russian army, Dragomirov crossed the Danube with the 14th Division and brought it to the pass by forced march, arriving overnight on 23 August.',
-    fate: 'Wounded during the fighting on 23 or 24 August (sources differ); he recovered and later commanded the Kiev Military District.' },
+    bio: 'A famous military teacher and a staff officer of the Russian army, Dragomirov crossed the Danube with the 14th Division and brought it to the pass by forced march, arriving in the night of 23 to 24 August.',
+    fate: 'Wounded in the leg on 24 August; he recovered and later commanded the Kiev Military District.' },
   { name: 'Süleyman Hüsnü Pasha', title: 'Commander of the Ottoman army attacking the pass', life: '1838-1892',
     bio: 'Süleyman, an Ottoman general trained at the military academy, was moved with his army from Montenegro by sea and rail to the Balkan front in the summer of 1877. His army grew to about 25,000-30,000 men during the battle.',
     fate: 'The attack failed and he withdrew to the plain; after the war he was court-martialled for the defeat at Plovdiv, and later pardoned.' },
   { name: 'Hulusi Pasha', title: 'Ottoman divisional commander',
-    bio: 'A commander who knew the mountains well. He advised concentrating the attack against the Russian left, the western side of the position, where the Ottomans got closest to the road.' },
+    bio: 'A commander who knew the mountains well. He advised concentrating the attack against the western side of the position, the Russian right, where the Ottomans got closest to the road.' },
 ];
 
 const DIVISIONS: DivisionDef[] = [
   { id: 'ru-hq', name: 'Southern Detachment', faction: 'russia', commander: 'Lt Gen Fyodor Radetzky',
-    note: 'Radetzky came up on 23 August with the 4th Rifle (Iron) Brigade.' },
+    note: 'Radetzky came up on the afternoon of 23 August with the 4th Rifle (Iron) Brigade.' },
   { id: 'ru-reg', name: 'Orel and Bryansk regiments, Cossacks and batteries', faction: 'russia', commander: 'Maj Gen Valerian Derozhinsky',
     note: 'The 36th Orel Regiment held the pass from the start; the 35th Bryansk Regiment arrived on the first day. 29 guns in five batteries.' },
-  { id: 'ru-rifles', name: '4th Rifle Brigade', faction: 'russia', note: 'Four rifle battalions that earned the name "Iron Brigade". Commander not recorded in the sources used here.' },
+  { id: 'ru-rifles', name: '4th Rifle Brigade', faction: 'russia', note: 'Four rifle battalions that earned the name "Iron Brigade". The first 200 or so arrived riding double on Cossack horses. Commander not recorded in the sources used here.' },
   { id: 'ru-14', name: '14th Infantry Division', faction: 'russia', commander: 'Maj Gen Mikhail Dragomirov',
-    note: 'The Volyn, Minsk, Podolsk and Zhitomir regiments, brought by forced march from Gabrovo overnight on 23 August, with 10 more guns.' },
+    note: 'The Volyn, Minsk, Podolsk and Zhitomir regiments, brought by forced march from Gabrovo in the night of 23 to 24 August, with 10 more guns.' },
   { id: 'bg-vol', name: 'Bulgarian Volunteer Corps', faction: 'opalchentsi', commander: 'Maj Gen Nikolai Stoletov',
     note: 'Five druzhinas (battalions) of Bulgarian volunteers, with the Samara flag on Mount St Nicholas.' },
   { id: 'ot-south', name: 'Southern column (Shipka road)', faction: 'ottoman', note: 'The main attack, from the road and the slopes below Mount St Nicholas.' },
-  { id: 'ot-west', name: 'Western column', faction: 'ottoman', commander: 'Hulusi Pasha', note: 'Sent round the Russian left to Bald Mountain and the Central Hill.' },
-  { id: 'ot-east', name: 'Eastern column', faction: 'ottoman', note: 'Sent round the Russian right towards Wooded Hill.' },
+  { id: 'ot-west', name: 'Western column', faction: 'ottoman', commander: 'Hulusi Pasha', note: 'Sent round the Russian right to Bald Mountain, Wooded Hill and the Central Hill.' },
+  { id: 'ot-east', name: 'Eastern column', faction: 'ottoman', note: 'Sent round the Russian left, by the heights of Maly Bedek.' },
   { id: 'ot-reserve', name: 'Reserves and artillery', faction: 'ottoman', note: 'Arrived on 22 and 23 August; the army grew from about 12,000 to about 26,000 men.' },
   { id: 'ot-irreg', name: 'Circassian irregulars', faction: 'ottoman', note: 'Covered the Gabrovo road behind the pass.' },
 ];
@@ -114,7 +114,8 @@ const PROVINCES: ProvinceMapDef = {
     { name: 'Eastern Forest', region: 'north', x: 7200, y: 2700 },
     { name: 'Upper Valley', region: 'north', x: 4700, y: 800 },
     { name: 'Bald Mountain', region: 'ridge', x: 3300, y: 5500 },
-    { name: 'Wooded Hill', region: 'ridge', x: 5800, y: 5500 },
+    { name: 'Wooded Hill', region: 'ridge', x: 3850, y: 5250 },
+    { name: 'Maly Bedek', region: 'ridge', x: 5800, y: 5500 },
     { name: 'Eastern Ridge', region: 'ridge', x: 7800, y: 6300 },
     { name: 'Western Ridge', region: 'ridge', x: 1500, y: 5800 },
     { name: 'Shipka Road', region: 'south', x: 4600, y: 7500 },
@@ -146,11 +147,14 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
 
       // ------------------------------------------------ Russian reinforcements, from Gabrovo along the road in the north
       bn('Bryansk Regiment', 'russia', 'imperial-infantry', 1700, 4300, 2400, FS, { division: 'ru-reg', arrive: 55, order: 'defend', waypoint: g(4720, 5690) }),
-      bn('4th Rifle Brigade', 'russia', 'imperial-infantry', 2800, 4300, 2400, FS, { division: 'ru-rifles', arrive: D3 - 40, order: 'defend', waypoint: g(4450, 4950), reserve: true }),
+      bn('4th Rifle Brigade', 'russia', 'imperial-infantry', 2800, 4300, 2400, FS, { division: 'ru-rifles', arrive: D3 + 5, order: 'defend', waypoint: g(4400, 5200),
+        orders: [...wave('Western column, 1st group', D3 + 78, D3 + 84, D3 + 112, g(4330, 5300))] }),
       bn('Volyn Regiment', 'russia', 'imperial-infantry', 1000, 4300, 2400, FS, { division: 'ru-14', arrive: D4 - 28, order: 'defend', waypoint: g(4300, 5200),
         orders: [...wave('Western column, 1st group', D4 + 60, D4 + 85, D4 + 115, g(4300, 5250))] }),
       bn('Minsk Regiment', 'russia', 'imperial-infantry', 1000, 4300, 2400, FS, { division: 'ru-14', arrive: D4 - 24, order: 'defend', waypoint: g(4850, 5600),
-        orders: [...wave('Southern column, 2nd group', D4 + 20, D4 + 45, D4 + 80, g(4800, 5800)), ...wave('Eastern column, 2nd group', D5 + 5, D5 + 30, D5 + 60, g(5500, 5700)), { at: D5 + 62, order: 'withdraw', waypoint: g(4900, 5650) }] }),
+        orders: [...wave('Southern column, 2nd group', D4 + 20, D4 + 45, D4 + 80, g(4800, 5800)), { at: D4 + 90, order: 'defend', waypoint: g(4250, 5300) },
+          // Wooded Hill, taken and given up again.
+          ...wave('Western column, 2nd group', D5 + 5, D5 + 25, D5 + 60, g(3900, 5280)), { at: D5 + 85, order: 'withdraw', waypoint: g(4300, 5330) }] }),
       bn('Podolsk Regiment', 'russia', 'imperial-infantry', 1000, 4300, 2400, FS, { division: 'ru-14', arrive: D4 - 20, order: 'defend', waypoint: g(4600, 5640),
         orders: [...wave('Southern column, 1st group', D4 + 20, D4 + 45, D4 + 80, g(4650, 5850))] }),
       bn('Zhitomir Regiment', 'russia', 'imperial-infantry', 1000, 4300, 2400, FS, { division: 'ru-14', arrive: D4 - 16, order: 'defend', waypoint: g(4400, 5400),
@@ -215,7 +219,8 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
 
     // Reinforcements march at the pace of a forced march.
     for (const r of regiments) if (r.arrive && r.waypoint) {
-      r.orders = [{ at: r.arrive, order: r.order, waypoint: r.waypoint, speed: 2.0 }, ...(r.orders ?? [])];
+      // The first riflemen came up two to a Cossack horse.
+      r.orders = [{ at: r.arrive, order: r.order, waypoint: r.waypoint, speed: r.name === '4th Rifle Brigade' ? 3.6 : 2.0 }, ...(r.orders ?? [])];
     }
     void ({} as OrderChange);
 
@@ -228,7 +233,7 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
         'into Bulgaria is cut in two. For six days about 5,500 Russians and Bulgarian volunteers, dug in on Mount St Nicholas, hold the crest against ' +
         'wave after wave, while reinforcements are marched up from Gabrovo, and the Samara flag flies over the volunteers.',
       notes: [
-        'One circle stands for 10 men, and each gun circle for one gun. Six days are compressed into about eleven and a half minutes, and marches are sped up ten times.',
+        'One circle stands for {men}, and each gun circle for one gun. Six days are compressed into about eleven and a half minutes, and marches are sped up ten times.',
         'Strength: about 5,500 defenders and 29 guns on 21 August, 7,200 after the Bryansk Regiment, and about 14,200 with 39 guns after the 4th Rifle Brigade and the 14th Division arrived on 23-24 August. The Ottomans began with about 12,000 men and grew to about 25,000-30,000.',
         'Casualties are disputed: the Russians and Bulgarians lost about 3,500-3,600 killed and wounded (over 500 of them Bulgarians); Ottoman losses are given as over 6,500 and up to almost 10,000.',
         'Weapons: the Ottomans had the Peabody-Martini and Krupp steel guns; the Russians the Krnka and Berdan single-shot rifles and bronze or early rifled guns, and ammunition for the guns almost ran out on 22 August.',
@@ -250,14 +255,14 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
         { at: 55, text: 'The Bryansk Regiment arrives from Gabrovo, raising the defenders to about 7,200.' },
         { at: 100, text: 'The attack is thrown back with heavy losses. The Ottomans dig in about 100 yards below the Russian trenches.' },
         { at: D2, text: '22 August. Artillery duel: the Ottomans drag their guns up the mountainside, and the Russian guns are almost out of ammunition. Ottoman columns march round both flanks.' },
-        { at: D2 + 60, text: 'Ottoman infantry take Bald Mountain on the Russian left, with the road behind the pass within rifle range.' },
-        { at: D3 - 40, text: 'Radetzky\'s 4th Rifle Brigade arrives on the road from Gabrovo.', sound: 'trumpet' },
+        { at: D2 + 60, text: 'Ottoman infantry take Bald Mountain, west of the pass on the Russian right, with the road behind it within rifle range.' },
         { at: D3, text: '23 August. The main Ottoman assault, on all positions, above all Mount St Nicholas, held mostly by the Bulgarian volunteers.', sound: 'cry' },
-        { at: D3 + 45, text: 'The Central Battery falls. Radetzky leads the 4th Rifle Brigade in a counterattack and retakes it.', sound: 'trumpet' },
+        { at: D3 + 48, text: 'The Ottomans close on the Central Battery from the west. The defenders have no reserves left.' },
+        { at: D3 + 76, text: 'In the afternoon, at the last moment, Radetzky arrives with the 4th Rifle Brigade, the first men riding double on Cossack horses. They charge and save the Central Battery.', sound: 'trumpet' },
         { at: D4 - 28, text: 'Overnight, Dragomirov\'s 14th Division arrives by forced march with ammunition, water and ten more guns. The defenders now number about 14,000.', sound: 'horn' },
         { at: D4 + 30, text: '24 August. The defenders counterattack. General Dragomirov is wounded.', sound: 'cry' },
         { at: D4 + 70, text: 'Radetzky tries to retake Bald Mountain, but the attack fails.' },
-        { at: D5 + 40, text: 'The Russians take Wooded Hill, then lose it again. General Derozhinsky is mortally wounded.' },
+        { at: D5 + 40, text: '25 August. The Russians attack towards Bald Mountain and take Wooded Hill, west of the road, but cannot hold it. General Derozhinsky is mortally wounded.' },
         { at: D6 + 30, text: '26 August. The last Ottoman attack reaches the trenches of Mount St Nicholas, and a Bulgarian bayonet charge throws it back.', sound: 'cry' },
         { at: END - 25, text: 'The Ottomans fall back to the plain. The pass is still in Russian and Bulgarian hands.', sound: 'horn' },
       ],
