@@ -232,7 +232,29 @@ export interface FactionDef {
   side: number;
 }
 
+/** What covers the ground (TerrainDef.ground). */
+export const GROUND = { open: 0, forest: 1, road: 2, bridge: 3, marsh: 4 } as const;
+
+/** A place a side can win the battle by holding. */
+export interface GoalDef {
+  name: string;
+  side: number;
+  x: number; y: number; r: number;
+  /** How long it has to be held without a break (seconds). */
+  seconds: number;
+}
+
+export const WEATHERS = ['rain', 'fog', 'snow', 'night', 'sandstorm'] as const;
+export interface WeatherDef {
+  kind: (typeof WEATHERS)[number];
+  from: number; to: number;
+  /** Only drawn: no effect on ranges and marching (the battle's numbers already include it). */
+  look?: boolean;
+}
+
 export interface TerrainDef {
+  /** Per heightmap sample: what covers the ground there (GROUND). */
+  ground?: Uint8Array;
   width: number;
   height: number;
   /** Heightmap resolution (samples per axis). */
@@ -357,6 +379,8 @@ export interface Scenario {
   /** Short historical notes shown in the briefing. */
   notes?: string[];
   aftermath?: Aftermath;
+  goals?: GoalDef[];
+  weather?: WeatherDef[];
   /** Background ambience. */
   /** Names for the two sides in the HUD, e.g. ['Greeks', 'Persians']. */
   sideNames?: [string, string];

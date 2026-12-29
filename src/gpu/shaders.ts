@@ -22,7 +22,8 @@ struct Cam {
   rampBase: f32,
   /** Steeper ground than this can't be climbed: it is drawn as bare rock. */
   maxSlope: f32,
-  spare0: f32,
+  /** 1 when the map has forests, roads, bridges or marsh. */
+  covered: f32,
   spare1: f32,
 };
 @group(0) @binding(0) var<uniform> cam: Cam;
@@ -37,6 +38,8 @@ struct Prov { info: vec4f, seeds: array<vec4f, 64> };
 @group(0) @binding(3) var<uniform> prov: Prov;
 // The 4 seeds of land and of water that can matter in each cell (Provinces.near); 255 = none.
 @group(0) @binding(4) var nearTex: texture_2d<u32>;
+// What covers the ground (GROUND in sim/types.ts), one value per height sample.
+@group(0) @binding(5) var coverTex: texture_2d<u32>;
 
 fn pcg(v: u32) -> u32 {
   let s = v * 747796405u + 2891336453u;
@@ -151,6 +154,46 @@ fn vnoise(p: vec2f) -> f32 {
     }
   }
 
+  if (cam.covered > 0.5) {
+    // How much of each kind lies round this spot, with ragged edges.
+    let gp = clamp(w / cam.mapSize, vec2f(0.), vec2f(1.)) * (cam.hmSize - 1.);
+    let gi = vec2i(floor(gp)); let gf = fract(gp); let gm = vec2i(cam.hmSize) - 1;
+    var part = vec4f(0.);
+    for (var k = 0; k < 4; k++) {
+      let o = vec2i(k & 1, k >> 1);
+      let c = textureLoad(coverTex, min(gi + o, gm), 0).r;
+      let wt = select(1. - gf.x, gf.x, o.x == 1) * select(1. - gf.y, gf.y, o.y == 1);
+      if (c > 0u) { part[c - 1u] += wt; }
+    }
+    let rough = (vnoise(w * 0.35) - 0.5) * 0.35;
+    let marsh = smoothstep(0.35, 0.6, part.w + rough);
+    if (marsh > 0.) {
+      let pool = smoothstep(0.52, 0.62, vnoise(w * 0.12));
+      col = mix(col, mix(vec3f(0.42, 0.50, 0.28), vec3f(0.36, 0.52, 0.56), pool), marsh * 0.85);
+    }
+    let road = smoothstep(0.38, 0.5, part.y + part.z);
+    if (road > 0.) {
+      let planks = step(0.5, part.z / max(part.y + part.z, 0.01));
+      let earth = vec3f(0.74, 0.63, 0.44) * (0.92 + 0.12 * vnoise(w * 0.8));
+      let wood = vec3f(0.55, 0.40, 0.24) * (0.82 + 0.25 * step(0.5, fract((w.x + w.y) * 0.35)));
+      col = mix(col, mix(earth, wood, planks), road);
+    }
+    let forest = smoothstep(0.32, 0.55, part.x + rough);
+    if (forest > 0.) {
+      // Round tree tops on a jittered grid of 7 m.
+      var top = 0.; var lit = 0.;
+      let tg = floor(w / 7.);
+      for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) {
+        let id = tg + vec2f(f32(i), f32(j));
+        let at = (id + vec2f(0.2) + 0.6 * vec2f(hash(id), hash(id + 31.))) * 7.;
+        let q = w - at; let rad = 3.4 + 1.6 * hash(id + 7.);
+        let hgt = 1. - dot(q, q) / (rad * rad);
+        if (hgt > top) { top = hgt; lit = 0.5 - 0.5 * dot(q, vec2f(0.6, 0.7)) / rad + 0.15 * hash(id + 3.); }
+      } }
+      let tree = mix(vec3f(0.13, 0.25, 0.12), vec3f(0.36, 0.52, 0.24), clamp(lit, 0., 1.)) * (0.7 + 0.3 * smoothstep(0., 0.35, top));
+      col = mix(col, tree, forest * 0.93);
+    }
+  }
   if (cam.showContours > 0.5) {
     let line = 1. - smoothstep(0.0, 1.2, abs(fract(v - 0.5) - 0.5) / fw);
     let major = 1. - step(0.5, abs(fract((h / (cam.contourStep * 5.)) - 0.5) - 0.5) * 5.);

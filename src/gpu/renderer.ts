@@ -44,6 +44,7 @@ export class Renderer {
   showProvinces = true;
   /** Province under the mouse (brightened), or -1. */
   hoverProvince = -1;
+  private coverTex!: GPUTexture;
   private provBuf!: GPUBuffer;
   private nearTex!: GPUTexture;
   /** The map as last drawn, and what it was drawn from: while the camera rests it is copied instead of drawn again. */
@@ -108,6 +109,9 @@ export class Renderer {
     this.heightTex?.destroy();
     this.iceTex?.destroy();
     this.heightTex = d.createTexture({ size: [t.cols, t.rows], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    this.coverTex?.destroy();
+    this.coverTex = d.createTexture({ size: [t.cols, t.rows], format: 'r8uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    this.updateGround();
     this.updateHeights();
     const tr = world.terrain;
     this.iceTex = d.createTexture({ size: [tr.iceCols, tr.iceRows], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
@@ -123,6 +127,7 @@ export class Renderer {
         { binding: 2, resource: this.iceTex.createView() },
         { binding: 3, resource: { buffer: this.provBuf } },
         { binding: 4, resource: this.nearTex.createView() },
+        { binding: 5, resource: this.coverTex.createView() },
       ],
     });
 
@@ -171,6 +176,13 @@ export class Renderer {
       ],
     });
     this.atlasKey = atlasKey;
+  }
+
+  /** Re-upload what covers the ground (the battle creator paints it in place). */
+  updateGround() {
+    const t = this.world.terrain.def;
+    this.groundKey = '';
+    if (t.ground) this.device.queue.writeTexture({ texture: this.coverTex }, t.ground as Uint8Array<ArrayBuffer>, { bytesPerRow: t.cols }, [t.cols, t.rows]);
   }
 
   /** Re-upload the heightmap (the battle creator changes it in place). */
@@ -245,7 +257,7 @@ export class Renderer {
       cam.x, cam.y, cw, ch, t.width, t.height, t.cols, t.rows,
       cam.zoom, time, t.seaLevel, contourStep, this.showContours ? 1 : 0, t.frozen ? 1 : 0, tr.iceCols, tr.iceRows,
       rampScale, this.showProvinces ? 1 : 0, this.hoverProvince, 1 / (t.mapScale ?? 1),
-      this.relief.base, t.maxSlope ?? 0.6, 0, 0,
+      this.relief.base, t.maxSlope ?? 0.6, t.ground ? 1 : 0, 0,
     ]));
 
     // Build instances: fallen first, then walls, living units, projectiles, flags.

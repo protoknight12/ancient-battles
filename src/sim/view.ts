@@ -16,6 +16,8 @@ export interface WorldView {
   readonly time: number;
   readonly winner: number | null;
   readonly winText: string;
+  /** Seconds each of the scenario's goals has been held. */
+  readonly goalHeld: number[];
   readonly x: Float32Array; readonly y: Float32Array;
   readonly vx: Float32Array; readonly vy: Float32Array;
   readonly facing: Float32Array;

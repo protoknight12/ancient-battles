@@ -27,6 +27,7 @@ export interface Snapshot {
   puffX: Float32Array; puffY: Float32Array; puffAge: Float32Array; puffSize: Float32Array;
   evCount: number; evType: Uint8Array; evX: Float32Array; evY: Float32Array;
   messages: string[];
+  goals: number[];
   reg: Float64Array;
   /** The ice grid, only when it changed. */
   ice: Uint8Array | null;

@@ -121,7 +121,8 @@ label { display: flex; align-items: center; gap: 4px; }
 .ed-body label.ed-check { flex-direction: row; align-items: center; gap: 4px; }
 .ed-msg { color: #f0c060; } .ed-msg:empty { display: none; }
 #editor button.on { background: #6a5428; border-color: #c9a55a; }
-.ed-tabs { gap: 3px; flex-wrap: nowrap; } .ed-tabs button { flex: 1 1 auto; padding: 4px 3px; font-size: 12.5px; }
+.ed-num { width: 74px; flex: none; }
+.ed-tabs { gap: 3px; } .ed-tabs button { flex: 1 1 auto; padding: 4px 3px; font-size: 12.5px; }
 .ed-play { font-weight: 600; margin-right: auto; }
 /* Shared polish. */
 #scenario { max-width: 300px; text-overflow: ellipsis; }

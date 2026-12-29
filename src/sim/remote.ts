@@ -56,7 +56,7 @@ export class LocalSim implements Sim {
 }
 
 class RemoteWorld implements WorldView {
-  time = 0; winner: number | null = null; winText = '';
+  time = 0; winner: number | null = null; winText = ''; goalHeld: number[] = [];
   x: Float32Array = new Float32Array(0); y: Float32Array = new Float32Array(0); vx: Float32Array = new Float32Array(0); vy: Float32Array = new Float32Array(0);
   facing: Float32Array = new Float32Array(0); hitFlash: Float32Array = new Float32Array(0); state: Uint8Array = new Uint8Array(0); tgt: Int32Array = new Int32Array(0);
   turret: Float32Array = new Float32Array(0); muzzle: Float32Array = new Float32Array(0);
@@ -83,7 +83,7 @@ class RemoteWorld implements WorldView {
       if (prev.byteLength) old.push(prev.buffer as ArrayBuffer);
       self[k] = s[k];
     }
-    this.time = s.time; this.winner = s.winner; this.winText = s.winText; this.pCount = s.pCount;
+    this.time = s.time; this.winner = s.winner; this.winText = s.winText; this.goalHeld = s.goals; this.pCount = s.pCount;
     // Sound events add up until the audio has played them.
     if (this.evCount === 0) { this.evType = s.evType; this.evX = s.evX; this.evY = s.evY; this.evCount = s.evCount; }
     else if (s.evCount) {
