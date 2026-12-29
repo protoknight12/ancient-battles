@@ -33,7 +33,9 @@ export async function setLanguage(l: Lang) {
   if (l === 'en') { dict = new Map(); patterns = []; return; }
   const all = (await import('./lang/bg')).BG;
   dict = new Map(Object.entries(all));
-  patterns = Object.entries(all).filter(([k]) => /\{\d\}/.test(k)).map(([k, to]) => ({
+  // `{men}` in a battle's notes is filled in before the translation ("One circle stands for 50 men").
+  const entries = Object.entries(all).map(([k, to]) => [k.replace('{men}', '{0}'), to.replace('{men}', '{0}')]);
+  patterns = entries.filter(([k]) => /\{\d\}/.test(k)).map(([k, to]) => ({
     to, order: [...k.matchAll(/\{(\d)\}/g)].map((m) => +m[1]),
     re: new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}/g, '(.+?)') + '$'),
   })).sort((a, b) => b.re.source.length - a.re.source.length);

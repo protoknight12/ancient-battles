@@ -165,7 +165,7 @@ export const AFTERMATH: Record<string, Aftermath> = {
     ],
     differs: [
       'Three days are pressed into about eleven minutes, and marches are fourteen times faster.',
-      'The nights, the rain and the fog of 17 November are not simulated.',
+      'You can see the nights, the rain and the fog of 17 November, but they do not slow the troops or spoil their aim.',
       'Which battalion stood where is only partly known, so many regiment names stand for the whole army.',
     ],
     sources: 'Histories of the Serbo-Bulgarian War; the loss figures are listed in the briefing.',
