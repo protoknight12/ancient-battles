@@ -5,6 +5,7 @@
  */
 import type { FactionDef, Scenario, UnitType } from './types';
 import type { BattleDoc } from '../scenarios/custom';
+import type { Survivors } from '../scenarios/carry';
 import { Terrain } from './terrain';
 import { World, MAX_PUFFS, type Regiment } from './world';
 import { factionStats, type WorldView } from './view';
@@ -103,7 +104,7 @@ export class WorkerSim implements Sim {
   }
 
   /** Starts the worker on a battle and resolves once its first snapshot has arrived. */
-  static async start(scenario: Scenario, id: string, per: number, custom?: BattleDoc, seed = 1): Promise<WorkerSim> {
+  static async start(scenario: Scenario, id: string, per: number, custom?: BattleDoc, survivors?: Survivors, seed = 1): Promise<WorkerSim> {
     const sim = new WorkerSim();
     // Build our own copy of the terrain (for drawing) while the worker builds the battle.
     const terrain = new Terrain(scenario.terrain);
@@ -118,7 +119,7 @@ export class WorkerSim implements Sim {
           resolve();
         } else if (m.type === 'snap') sim.onSnap(m.snap);
       };
-      sim.post({ type: 'init', id, seed, per, custom });
+      sim.post({ type: 'init', id, seed, per, custom, survivors });
     });
     sim.worker.onerror = (e) => console.error('Simulation worker:', e.message);
     return sim;

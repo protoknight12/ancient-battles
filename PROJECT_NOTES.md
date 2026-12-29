@@ -37,6 +37,7 @@ Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm in
 | `src/sim/terrain.ts` | Heights, slopes (`maxSlope`), water, fords, breakable ice, walls, trenches (`inTrench`), A* path finding on a grid of 8 m or coarser on big maps (`navCell`). |
 | `src/sim/view.ts`, `protocol.ts`, `simWorker.ts`, `remote.ts` | The simulation runs in a Web Worker. `WorldView` is what the renderer, audio and UI read; `WorkerSim` (worker, default) and `LocalSim` (main thread, `?noworker`) both implement `Sim`. See "Performance". |
 | `src/sim/works.ts` | Breakable walls, palisades and gates. |
+| `src/scenarios/carry.ts` | Survivors of one battle who start the next (`Scenario.carryTo`). |
 | `src/scenarios/scale.ts` | `withMenPerCircle` re-draws a battle at fewer men per circle, and `DETAIL` lists the validated levels and default per battle. |
 | `src/sim/world.ts` | The battle, at a fixed 30 steps per second. Regiment AI (orders, formations, reserves relieving spent regiments, morale, rout and rally, scripted orders), soldier AI (melee, missiles, shields, rear attacks), ice breaking, victory. Events (`Ev`) go to the audio. |
 | `src/gpu/renderer.ts`, `shaders.ts` | WebGPU terrain and instanced sprites. `?offscreen` is a dev-only mode for headless screenshots. |
@@ -119,11 +120,15 @@ Each battle can list its order of battle: armies (one per side), divisions, regi
 - `Scenario.armies?: { side, name, commander? }[]`: overall command of each side, e.g. `{ side: 1, name: 'Army of Xerxes', commander: 'Xerxes I' }`.
 - `Scenario.divisions?: DivisionDef[]`, with `DivisionDef { id, name, faction, commander?, commanderTitle?, note? }`. `faction` is a faction id, and the division is listed under that faction's side.
 - `RegimentDef.division?: string`: the division id a regiment belongs to. Regiments without one are listed under their faction.
-- `RegimentDef.commander?: string`: a named commander marching with that regiment. He is drawn on the map with a name label and has 3x hp. He is only ever wounded unless `commanderFalls: true` is set (only for commanders who died in that battle in history, e.g. Leonidas). Then his death is announced.
+- `RegimentDef.commander?: string`: a named commander marching with that regiment. He is drawn on the map with a name label and has 3x hp. He is only ever wounded unless `commanderFalls: true` is set (only for commanders who died in that battle in history, e.g. Leonidas). Then his death is announced. `commanderFallsAt` (seconds) fixes when: he is only wounded before it and falls at it.
 - `Scenario.commanders?: CommanderDef[]`, with `CommanderDef { name, title?, life?, bio?, fate? }`. Armies, divisions and regiments name commanders by plain string, and the string is looked up here by exact `name` for the hover card. An unlisted name still shows, using `commanderTitle` when given.
 - Keep facts sourced. Mark uncertain or legendary names in the bio (e.g. "name not recorded; traditionally...").
 
-UI (`src/ui/oob.ts`): an Order of battle panel (sides > divisions > regiments with live strength and the commander), commander markers on the map with names and a hover bio card, and the commanders in the briefing.
+UI (`src/ui/oob.ts`): an Order of battle panel (sides > divisions > regiments with live strength and the commander), commander markers on the map with names and a hover bio card, and the commanders in the briefing. A mouse shows a card on hover; a tap opens it until the next tap (`cardOn`). Names that would overlap on the map shrink to a dot. The panel starts folded below 1200 x 600 (`roomy`), phones included.
+
+**Losses** are counted in one place, `tally` in `src/sim/view.ts`: killed or wounded, drowned, left the field, captured. The simulation does not tell killed from wounded, so never label `State.Dead` as "killed" alone. Men who run or withdraw are not losses.
+
+**Opening view:** `camera.span` is the ground in metres that must be visible in the part of the screen the panels leave free (`frameView` in `main.ts`); `camera.zoom` is the closest it goes. **Carry-over:** `Scenario.carryTo` names regiments whose survivors start another battle at their remaining strength (`src/scenarios/carry.ts`, saved in localStorage under `abd:carry:<battle>`). **Notes:** write `{men}` for the men per circle; it becomes the chosen level.
 
 Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Scenario factors:** `speedFactor` (time compression: marches run this many times faster), `rangeFactor` and `damageFactor` (scale every missile's range and chance to strike), `spriteScale` (draw soldiers and gun smoke bigger or smaller; the campaign uses 0.15, about true size at 1:250). On maps with `mapScale` > 1, rout distances shrink (`routScale`) and the routed stop a few kilometres back instead of leaving the field; soldier-AI distances for shooting scale with `rangeFactor` (`rangeK`). `terrain.mapScale` says how many real metres one world metre is (the campaign map is 1:250), so slopes and shading stay right.
@@ -159,17 +164,17 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 
 | Id | Battle | One circle = | Expected outcome in tests |
 | --- | --- | --- | --- |
-| `thermopylae-1` | Thermopylae, days 1–2 | 2 men (5 as authored) | The Greeks hold until the time limit. The Medes and Cissians leave the field, and the Immortals lose about 70% and withdraw. |
-| `thermopylae-3` | Thermopylae, last stand | 2 men (4 authored) | The Persians win by about 480 s. Leonidas falls, the Thebans surrender, and the Spartans die under the arrows. |
+| `thermopylae-1` | Thermopylae, days 1–2 | 2 men (5 as authored) | The Greeks hold until the time limit (570 s). The Medes and Cissians leave the field; the Immortals lose about 900 and are called back at 440 s. About 50 of the 300 Spartans are lost (about 150 at 5 men per circle, so that level is marked unbalanced). |
+| `thermopylae-3` | Thermopylae, last stand | 2 men (4 authored) | Leonidas falls in the open at 130 s, the Immortals arrive at 170 s, the Greeks go back through the wall to the hillock (about 1500, 930), the Thebans surrender, and the rest die there. The Persians win at the time limit (560 s) at the latest. |
 | `salamis` | Salamis, Sept 480 BC | 1 ship (Psyttaleia: 2 men) | The Greeks win at nightfall (620 s). About 100 Greek ships sunk or taken and 210 Persian, the rest of the King's fleet partly in flight. The Psyttaleia garrison is wiped out. |
 | `jerusalem` | Storming of Jerusalem, 13-15 July 1099 | 5 men (1 per engine) | The crusaders win by 640-720 s. The ram opens the outer wall, the north towers bridge at about 280 s, a south tower or ram gets in by about 370 s. About 1,600-2,000 crusaders and 3,500-4,200 defenders lost. No commander dies. Raymond's tower is often wrecked. |
 | `ice` | Battle on the Ice, 1242 | 1 man (2 authored) | The Rus win by about 440 s after the flank charges at 200 and 212 s. No one drowns. |
 | `ice-legend` | Battle on the Ice, legend | 1 man (2 authored) | As above, plus about 140 crusaders drowned. Almost no Rus drown. |
-| `desert-sabre` | Desert Sabre, 24-28 Feb 1991 | 100 men | Coalition wins at the ceasefire (400 s). Few coalition losses (about 800); most Iraqi infantry surrenders. |
-| `osowiec` | Osowiec, Attack of the Dead Men, 6 Aug 1915 | 2 men (5 authored; 1 available) | Russia wins at 480 s (11:00). The 13th Company survives in part and retakes the line; the Germans flee from about 278 s. About 1,400-1,650 Russian and 140-190 German dead. Kotlinsky may or may not fall. |
-| `shipka` | Defence of the Shipka Pass, 21–26 Aug 1877 (1 day = 115 s) | 10 men (guns 20) | The defenders hold to the time limit (about 700 s). About 4,200 Russian and Bulgarian men lost, and about 9,000 Ottoman. No commander dies. |
-| `slivnitsa` | Slivnitsa, 17–19 Nov 1885 | 5 men (10 authored; 2 and 1 available, losses unbalanced; guns 20) | Bulgaria wins at the time limit (680 s, night of 19 Nov). About 900 Bulgarian and 3,600 Serbian men lost. No commander dies. |
-| `campaign1885` | The whole war, 14–28 Nov 1885 (1 day = 40 s) | 25 men | Bulgaria wins at the ceasefire (560 s). Plovdiv and Haskovo battalions reach Slivnitsa about 150–160 s; the Serbs are thrown back to Pirot and break there. About 900 Bulgarian and 2,200 Serbian men lost. No commander dies. |
+| `desert-sabre` | Desert Sabre, 24-28 Feb 1991 | 100 men | Coalition wins at the ceasefire (400 s). About 900-1,300 coalition men lost, most of them Marines hit by the III Corps artillery; about 80,000 Iraqis surrender and 60,000 are lost. |
+| `osowiec` | Osowiec, Attack of the Dead Men, 6 Aug 1915 | 2 men (5 authored; 1 available) | Russia wins at 480 s (11:00). The Germans flee from about 278 s. About 1,200 Russian and 230 German losses. Kotlinsky falls at 335 s at the latest, never before it. |
+| `shipka` | Defence of the Shipka Pass, 21–26 Aug 1877 (1 day = 115 s) | 10 men (guns 20) | The defenders hold to the time limit (710 s). The 4th Rifle Brigade reaches the Central Battery about 75 s into 23 August. About 4,500 Russian and Bulgarian and 7,500 Ottoman losses. No commander dies. |
+| `slivnitsa` | Slivnitsa, 17–19 Nov 1885 | 5 men (10 authored, 2 and 1 available, losses unbalanced at those; guns 20) | Bulgaria wins at the time limit (680 s, night of 19 Nov). About 2,200 Bulgarian and 2,600 Serbian losses. No commander dies. |
+| `campaign1885` | The whole war, 14–28 Nov 1885 (1 day = 40 s) | 25 men | Bulgaria wins at the ceasefire (560 s). Plovdiv and Haskovo battalions reach Slivnitsa about 150–160 s; the Serbs are thrown back to Pirot. About 4,500 Bulgarian and 5,200 Serbian losses. No commander dies. |
 
 ## Testing
 
@@ -178,6 +183,16 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-29: Accuracy and visibility (group 1 of the testers' findings)
+- **Losses:** withdrawn, fleeing and captured men no longer count as dead, in the side totals or the order of battle. See "Losses" under Divisions and commanders.
+- **Thermopylae:** Spartans, Thespians and Thebans who survive the first two days start the last stand at that strength. Days 1-2 use `damageFactor` 0.3; the Mantineans now stand behind the Thespians, because crossing behind the Spartans they pushed them out of the line. The last stand follows Herodotus 7.223-225 (see Battles). Men now find a gateway between two separate walls (`openings` in `works.ts`); before, some stayed stuck outside.
+- **Shipka:** the 4th Rifle Brigade arrives in the afternoon of 23 August, at the crisis, not before the assault. Bald Mountain and Wooded Hill are west of the road, on the Russian right; the eastern height is Maly Bedek. The Minsk Regiment attacks Wooded Hill on the 25th.
+- **Casualties:** `damageFactor` 1885 campaign 0.04 -> 0.08, Slivnitsa 1.1 -> 0.68, Osowiec 1 -> 0.45. Desert Sabre has a new Iraqi `III Corps artillery`. Sources: Wikipedia (Serbo-Bulgarian War, Battle of Slivnitsa), the battle notes for Osowiec and the Gulf War.
+- **Men per circle:** the briefing states the level in use, and crewed machines no longer count as the authored level (Jerusalem's menu said 20).
+- **View:** the opening view fits the free part of any screen; panels start folded on small screens; flags are 26 px (were 40) and one stands for overlapping regiments of a faction; overlapping commander tags shrink to dots.
+- **Phones:** commander cards stay open after a tap; the order of battle is available; sideways phones have their own compact layout.
+- All 11 battles run headless at default detail, two seeds: historical winners in all.
 
 ### 2026-12-24: Stone walls in older battles
 - The Phocian wall (both Thermopylae days) and the Osowiec fort ramparts are now `works` walls instead of the plain indestructible `walls`, so they are drawn as masonry and can be broken. Winners unchanged over two seeds; no piece fell.

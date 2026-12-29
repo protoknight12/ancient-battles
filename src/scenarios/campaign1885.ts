@@ -215,8 +215,9 @@ export async function campaign1885(): Promise<Scenario> {
       'Almost the whole Bulgarian army is on the Ottoman border in the far south-east. Watch it race across the country by rail and forced marches ' +
       'to Slivnitsa, where the Western Corps holds the road to Sofia, and then drive the Serbs back over the border to Pirot.',
     notes: [
-      'One circle stands for 25 men. One day passes every 40 seconds. The map is drawn at 1:250 and the soldiers at about true size, so each army is a block of small dots: zoom in to see them.',
+      'One circle stands for {men}. One day passes every 40 seconds. The map is drawn at 1:250 and the soldiers at about true size, so each army is a block of small dots: zoom in to see them.',
       'The fighting on this map is only a sketch: ranges and damage are scaled down. Play "Slivnitsa (1885)" for the battle itself.',
+      'Casualties in the whole war are given as about 550 killed and 4,200 wounded for Bulgaria, and about 770 killed and 4,600 wounded for Serbia.',
       'The redeployment: battalions from the Ottoman border went by the railway from Harmanli and Haskovo through Plovdiv to Sarambey (today Belovo), the end of the line, then marched over Ihtiman and Vakarel to Sofia. One regiment covered 95 km in 32 hours.',
       'The Serbian Timok Army besieged Vidin in the north-west, off this map, until the ceasefire; Captain Atanas Uzunov held the town.',
       'Strengths: Serbia about 60,000 in all (about 40,000 in the Nišava Army shown here), Bulgaria about 50,000. Dates are Gregorian; Bulgaria and Serbia then used the Julian calendar, 12 days behind.',
@@ -236,7 +237,7 @@ export async function campaign1885(): Promise<Scenario> {
     regiments,
     speedFactor: 2,
     rangeFactor: 1 / 30,
-    damageFactor: 0.04,
+    damageFactor: 0.08,
     spriteScale: 0.15,
     events: [
       { at: T(14, 8), text: '14 November 1885. Serbia declares war. Four Serbian divisions cross the border towards Sofia; a fifth army marches on Vidin in the north.', sound: 'horn' },

@@ -133,6 +133,9 @@ async function terrain() {
   };
 }
 
+/** Day 1: when the Spartans feign flight, and when Xerxes calls the Immortals back. */
+const FEIGN = 370, RECALL = 440;
+
 export async function thermopylaeDay1(): Promise<Scenario> {
   const per = 5;
   return {
@@ -143,7 +146,7 @@ export async function thermopylaeDay1(): Promise<Scenario> {
       'Xerxes sends the Medes and Cissians against the Greeks holding the narrows in front of the Phocian wall, then his Immortals. ' +
       'In the narrow pass Persian numbers count for little against the longer spears and heavier armour of the hoplites.',
     notes: [
-      'One circle stands for 5 men. Greek contingents follow Herodotus (7.202); Persian waves follow modern estimates.',
+      'One circle stands for {men}. Greek contingents follow Herodotus (7.202); Persian waves follow modern estimates.',
       'The coast in 480 BC ran along the foot of the cliffs. Silt from the Spercheios has since moved it kilometres north.',
       'Greek cities had no flags. The banners show each city\'s shield or coin emblem.',
       'The Spartans\' feigned flight is from Herodotus 7.211.',
@@ -160,14 +163,16 @@ export async function thermopylaeDay1(): Promise<Scenario> {
     regiments: [
       // Front line across the narrows, west of the wall.
       { name: 'Spartans', faction: 'sparta', division: 'sparta', unitType: 'spartan', count: 60, x: 1405, y: 982, facing: W, formation: 'phalanx', width: 36, order: 'defend', menPerUnit: per,
+        // The feigned flight (7.211).
         orders: [
-          { at: 420, order: 'defend', waypoint: { x: 1428, y: 980 } },
-          { at: 432, order: 'defend', waypoint: { x: 1405, y: 982 } },
+          { at: FEIGN, order: 'defend', waypoint: { x: 1428, y: 980 } },
+          { at: FEIGN + 12, order: 'defend', waypoint: { x: 1405, y: 982 } },
         ] },
       { name: 'Thespians', faction: 'thespiae', division: 'thespiae', unitType: 'hoplite', count: 140, x: 1405, y: 945, facing: W, formation: 'phalanx', width: 36, order: 'defend', menPerUnit: per },
-      // Reserves take turns in the line (Herodotus 7.212: they fought "by nations, in turn").
-      { name: 'Mantineans', faction: 'arcadia', division: 'arcadia', unitType: 'hoplite', count: 100, x: 1428, y: 982, facing: W, formation: 'phalanx', width: 36, order: 'defend', reserve: true, menPerUnit: per },
-      { name: 'Tegeans', faction: 'arcadia', division: 'arcadia', unitType: 'hoplite', count: 100, x: 1428, y: 945, facing: W, formation: 'phalanx', width: 36, order: 'defend', reserve: true, menPerUnit: per },
+      // Reserves take turns in the line (Herodotus 7.212: they fought "by nations, in turn"). Each stands
+      // behind the men it relieves: crossing behind the Spartans, it would shoulder them out of line.
+      { name: 'Mantineans', faction: 'arcadia', division: 'arcadia', unitType: 'hoplite', count: 100, x: 1428, y: 945, facing: W, formation: 'phalanx', width: 36, order: 'defend', reserve: true, menPerUnit: per },
+      { name: 'Tegeans', faction: 'arcadia', division: 'arcadia', unitType: 'hoplite', count: 100, x: 1428, y: 982, facing: W, formation: 'phalanx', width: 36, order: 'defend', reserve: true, menPerUnit: per, },
       { name: 'Arcadians', faction: 'arcadia', division: 'arcadia', unitType: 'hoplite', count: 224, x: 1500, y: 960, facing: W, formation: 'phalanx', width: 32, order: 'defend', reserve: true, menPerUnit: per },
       { name: 'Corinthians & allies', faction: 'corinth', division: 'corinth', unitType: 'hoplite', count: 136, x: 1540, y: 955, facing: W, formation: 'phalanx', width: 28, order: 'defend', reserve: true, menPerUnit: per },
       { name: 'Thebans', faction: 'thebes', division: 'thebes', unitType: 'hoplite', count: 80, x: 1525, y: 1010, facing: W, formation: 'phalanx', width: 16, order: 'defend', reserve: true, menPerUnit: per },
@@ -179,17 +184,17 @@ export async function thermopylaeDay1(): Promise<Scenario> {
         follow: 'Medes', followOffset: { x: -50, y: 0 },
         orders: [{ at: 230, order: 'withdraw', waypoint: { x: 150, y: 900 }, leave: true }] },
       { name: 'Immortals', faction: 'immortals', division: 'immortals', unitType: 'immortal', count: 2000, x: 1250, y: 960, facing: E, width: 60, order: 'advance', arrive: 245, menPerUnit: per,
-        orders: [{ at: 540, order: 'withdraw', waypoint: { x: 150, y: 900 }, leave: true }] },
+        orders: [{ at: RECALL, order: 'withdraw', waypoint: { x: 150, y: 900 }, leave: true }] },
     ],
     events: [
       { at: 0, text: 'The Greeks hold the narrows in front of the old Phocian wall. Xerxes sends the Medes and Cissians to bring them to him alive.', sound: 'horn' },
       { at: 60, text: '"Our arrows will blot out the sun." "Then we shall fight in the shade." (Dienekes, Herodotus 7.226)' },
       { at: 230, text: 'The Medes are beaten back. Xerxes recalls them and sends in Hydarnes and the Immortals.', sound: 'horn' },
-      { at: 420, text: 'The Spartans turn as if in flight, drawing the Persians on...', sound: 'trumpet' },
-      { at: 432, text: '...then wheel about and cut down their disordered pursuers.', sound: 'cry' },
-      { at: 540, text: 'The Immortals fare no better and withdraw. The second day ends the same way.', sound: 'horn' },
+      { at: FEIGN, text: 'The Spartans turn as if in flight, drawing the Persians on...', sound: 'trumpet' },
+      { at: FEIGN + 12, text: '...then wheel about and cut down their disordered pursuers.', sound: 'cry' },
+      { at: RECALL, text: 'The Immortals fare no better and withdraw. The second day ends the same way.', sound: 'horn' },
     ],
-    timeLimit: { seconds: 600, winner: 0, text: 'The pass holds. That night Ephialtes shows Xerxes the Anopaia path.' },
+    timeLimit: { seconds: 570, winner: 0, text: 'The pass holds. That night Ephialtes shows Xerxes the Anopaia path.' },
     armies: [
       { side: 0, name: 'Greek allied army', commander: 'Leonidas' },
       { side: 1, name: 'Army of Xerxes', commander: 'Xerxes I' },
@@ -208,13 +213,20 @@ export async function thermopylaeDay1(): Promise<Scenario> {
       { id: 'cissians', name: 'Cissians', faction: 'cissians', commander: 'Anaphes' },
       { id: 'immortals', name: 'The Immortals', faction: 'immortals', commander: 'Hydarnes', note: '10,000 picked Persians (7.83).' },
     ],
+    // Bronze and big shields: few hoplites fell to arrows (Herodotus 7.211 has only a few Spartans lost).
+    damageFactor: 0.3,
     commanders: [...greekCommanders(false), ...persianCommanders(false)],
     sideNames: ['Greeks', 'Persians'],
     ambience: 'sea',
-    camera: { x: 1300, y: 950, zoom: 2.2 },
+    camera: { x: 1390, y: 950, zoom: 2.4, span: [400, 200] },
+    carryTo: { battle: 'thermopylae-3', regiments: ['Spartans', 'Thespians', 'Thebans'] },
     provinces: PROVINCES,
   };
 }
+
+// The third day in Herodotus' order (7.223-225): Leonidas falls in the open, the Immortals arrive, and only then do the
+// Greeks go back through the wall to the hillock.
+const LEONIDAS = 130, BEHIND = 170, BACK = 185, ARROWS = 280, LAST = 325;
 
 export async function thermopylaeDay3(): Promise<Scenario> {
   const per = 4;
@@ -226,10 +238,11 @@ export async function thermopylaeDay3(): Promise<Scenario> {
       'Warned that the Immortals have crossed the mountain by the Anopaia path, Leonidas sends most of the army away. ' +
       'He stays with his 300 Spartans, the Thespians, the Thebans and the helots, and advances into the wider part of the pass to fight in the open.',
     notes: [
-      'One circle stands for 4 men.',
+      'One circle stands for {men}.',
       'The Immortals arrive from the east (right) behind the Greeks.',
+      'Watch the first two days to the end, and the Spartans, Thespians and Thebans who come through them fight here. Otherwise all three start at full strength: Herodotus does not say how many had already fallen.',
       'Commanders and their fates follow Herodotus.',
-      'The Greeks fall back to the hillock behind the wall (Kolonos). The Thebans surrender (Herodotus 7.233). The rest are overwhelmed under a storm of arrows (7.225).',
+      'The order of events follows Herodotus 7.223-225: Leonidas falls in the open, then the Immortals arrive, and the Greeks go back to the hillock behind the wall (Kolonos). The Thebans surrender (Herodotus 7.233). The rest are overwhelmed under a storm of arrows (7.225).',
     ],
     terrain: await terrain(),
     factions: [
@@ -240,35 +253,41 @@ export async function thermopylaeDay3(): Promise<Scenario> {
       { id: 'immortals', name: 'The Immortals', color: '#8f1d3f', flag: 'persia', flagTint: true, side: 1 },
     ],
     regiments: [
-      { name: 'Spartans', faction: 'sparta', division: 'sparta', unitType: 'spartan', count: 75, x: 1418, y: 965, facing: W, formation: 'phalanx', width: 35, order: 'defend', waypoint: { x: 1355, y: 963 }, menPerUnit: per, commander: 'Leonidas', commanderFalls: true,
-        orders: [{ at: 200, order: 'withdraw', waypoint: { x: 1496, y: 940 } }, { at: 228, order: 'defend' }] },
-      { name: 'Thespians', faction: 'thespiae', division: 'thespiae', unitType: 'hoplite', count: 175, x: 1418, y: 925, facing: W, formation: 'phalanx', width: 45, order: 'defend', waypoint: { x: 1355, y: 922 }, menPerUnit: per, commander: 'Demophilus', commanderFalls: true,
-        orders: [{ at: 200, order: 'withdraw', waypoint: { x: 1505, y: 915 } }, { at: 228, order: 'defend' }] },
-      { name: 'Helots', faction: 'helots', division: 'helots', unitType: 'helot', count: 100, x: 1440, y: 990, facing: W, width: 25, formation: 'loose', order: 'defend', waypoint: { x: 1370, y: 992 }, menPerUnit: per,
-        orders: [{ at: 200, order: 'withdraw', waypoint: { x: 1520, y: 960 } }, { at: 228, order: 'defend' }] },
-      { name: 'Thebans', faction: 'thebes', division: 'thebes', unitType: 'hoplite', count: 100, x: 1440, y: 940, facing: W, formation: 'phalanx', width: 25, order: 'hold', menPerUnit: per, commander: 'Leontiades',
-        orders: [{ at: 200, order: 'withdraw', waypoint: { x: 1500, y: 975 } }, { at: 215, order: 'surrender', waypoint: { x: 1560, y: 925 } }] },
+      { name: 'Spartans', faction: 'sparta', division: 'sparta', unitType: 'spartan', count: 75, x: 1418, y: 965, facing: W, formation: 'phalanx', width: 35, order: 'defend', waypoint: { x: 1355, y: 963 }, menPerUnit: per, commander: 'Leonidas', commanderFalls: true, commanderFallsAt: LEONIDAS,
+        orders: [{ at: BACK, order: 'withdraw', waypoint: { x: 1512, y: 945 }, speed: 2.2 }, { at: ARROWS, order: 'defend', waypoint: { x: 1512, y: 945 } }] },
+      { name: 'Thespians', faction: 'thespiae', division: 'thespiae', unitType: 'hoplite', count: 175, x: 1418, y: 925, facing: W, formation: 'phalanx', width: 45, order: 'defend', waypoint: { x: 1355, y: 922 }, menPerUnit: per, commander: 'Demophilus', commanderFalls: true, commanderFallsAt: ARROWS,
+        orders: [{ at: BACK, order: 'withdraw', waypoint: { x: 1512, y: 903 }, speed: 2.2 }, { at: ARROWS, order: 'defend', waypoint: { x: 1512, y: 903 } }] },
+      { name: 'Helots', faction: 'helots', division: 'helots', unitType: 'helot', count: 100, x: 1436, y: 962, facing: W, width: 25, formation: 'loose', order: 'defend', waypoint: { x: 1388, y: 948 }, menPerUnit: per,
+        orders: [{ at: BACK, order: 'withdraw', waypoint: { x: 1540, y: 925 }, speed: 2.4 }, { at: ARROWS, order: 'defend', waypoint: { x: 1540, y: 925 } }] },
+      { name: 'Thebans', faction: 'thebes', division: 'thebes', unitType: 'hoplite', count: 100, x: 1440, y: 925, facing: W, formation: 'phalanx', width: 25, order: 'hold', menPerUnit: per, commander: 'Leontiades',
+        orders: [{ at: BACK - 10, order: 'withdraw', waypoint: { x: 1510, y: 968 }, speed: 2.2 }, { at: BACK + 45, order: 'surrender', waypoint: { x: 1560, y: 965 } }] },
 
-      { name: 'Persian levies', faction: 'persia', division: 'main', unitType: 'persian-levy', count: 2500, x: 1190, y: 940, facing: E, formation: 'crescent', width: 70, order: 'advance', delay: 5, menPerUnit: per, commander: 'Abrocomes', commanderFalls: true,
-        orders: [{ at: 240, order: 'withdraw', waypoint: { x: 1300, y: 945 } }, { at: 310, order: 'charge' }] },
+      { name: 'Persian levies', faction: 'persia', division: 'main', unitType: 'persian-levy', count: 2500, x: 1190, y: 940, facing: E, formation: 'crescent', width: 70, order: 'advance', delay: 5, menPerUnit: per, commander: 'Abrocomes', commanderFalls: true, commanderFallsAt: LEONIDAS + 15,
+        orders: [{ at: BACK, order: 'withdraw', waypoint: { x: 1330, y: 945 } }, { at: LAST, order: 'charge' }] },
       { name: 'Persian archers', faction: 'persia', division: 'main', unitType: 'persian-archer', count: 500, x: 1060, y: 940, facing: E, width: 60, formation: 'loose', order: 'skirmish', menPerUnit: per,
-        orders: [{ at: 240, order: 'shoot', waypoint: { x: 1370, y: 945 }, target: 'Spartans' }] },
-      { name: 'Immortals', faction: 'immortals', division: 'immortals', unitType: 'immortal', count: 1500, x: 1585, y: 915, facing: W, width: 24, order: 'advance', arrive: 170, menPerUnit: per },
+        orders: [{ at: BACK + 40, order: 'shoot', waypoint: { x: 1415, y: 942 }, target: 'Spartans' }, { at: LAST + 60, order: 'shoot', waypoint: { x: 1420, y: 915 }, target: 'Thespians' }] },
+      { name: 'Immortals', faction: 'immortals', division: 'immortals', unitType: 'immortal', count: 1500, x: 1800, y: 865, facing: W, width: 24, order: 'defend', waypoint: { x: 1610, y: 915 }, arrive: BEHIND, menPerUnit: per,
+        orders: [{ at: LAST, order: 'charge' }] },
     ],
     events: [
       { at: 0, text: 'Dawn on the third day. Leonidas leads the last Greeks out beyond the wall into the wider part of the pass.', sound: 'trumpet' },
-      { at: 170, text: 'Behind the Greeks, Hydarnes and the Immortals come down from the Anopaia path.', sound: 'horn' },
-      { at: 200, text: 'Caught between two armies, the Greeks fall back behind the wall to the hillock.', sound: 'trumpet' },
-      { at: 215, text: 'The Thebans break away and surrender, holding out their hands.' },
-      { at: 240, text: 'Xerxes pulls his infantry back and orders the archers to shoot.', sound: 'horn' },
-      { at: 310, text: 'The final assault.', sound: 'cry' },
+      { at: LEONIDAS, text: 'Leonidas falls. The two sides fight over his body, and Herodotus says the Greeks drive the Persians back four times to recover it.', sound: 'cry' },
+      { at: BEHIND, text: 'Behind the Greeks, Hydarnes and the Immortals come down from the Anopaia path.', sound: 'horn' },
+      { at: BACK, text: 'Caught between two armies, the Greeks fall back through the wall to the hillock behind it.', sound: 'trumpet' },
+      { at: BACK + 45, text: 'The Thebans break away and surrender, holding out their hands.' },
+      { at: ARROWS, text: 'The last Greeks stand on the hillock, surrounded, under a storm of arrows.', sound: 'horn' },
+      { at: LAST, text: 'The final assault.', sound: 'cry' },
     ],
+    // The arrows that finished them (7.225).
+    damageFactor: 2.5,
+    // The fight is over long before this; it only stops a few cut-off men from dragging it out.
+    timeLimit: { seconds: 560, winner: 1, text: 'The last Greeks have been overrun, and the pass is open.' },
     armies: [
       { side: 0, name: 'Greek rearguard', commander: 'Leonidas' },
       { side: 1, name: 'Army of Xerxes', commander: 'Xerxes I' },
     ],
     divisions: [
-      { id: 'sparta', name: 'The 300 Spartans', faction: 'sparta', commander: 'Leonidas',
+      { id: 'sparta', name: 'Spartans (300 at the start)', faction: 'sparta', commander: 'Leonidas',
         note: 'Some had already died in the first two days. Dienekes was said to be the bravest of them (7.226).' },
       { id: 'thespiae', name: 'Thespians', faction: 'thespiae', commander: 'Demophilus', note: 'All 700 stayed of their own will (7.222).' },
       { id: 'thebes', name: 'Thebans', faction: 'thebes', commander: 'Leontiades', note: 'Kept back as hostages (7.222).' },
@@ -282,7 +301,7 @@ export async function thermopylaeDay3(): Promise<Scenario> {
     commanders: [...greekCommanders(true), ...persianCommanders(true)],
     sideNames: ['Greeks', 'Persians'],
     ambience: 'sea',
-    camera: { x: 1420, y: 950, zoom: 2.4 },
+    camera: { x: 1420, y: 945, zoom: 2.4, span: [400, 200] },
     provinces: PROVINCES,
   };
 }

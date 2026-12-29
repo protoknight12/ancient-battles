@@ -2,6 +2,7 @@
 import type { FactionDef, UnitType } from './types';
 import type { Regiment } from './world';
 import type { BattleDoc } from '../scenarios/custom';
+import type { Survivors } from '../scenarios/carry';
 
 /** Regiment fields that change during a battle, sent every frame as numbers (strings as indexes into the tables below). */
 export const REG_FIELDS = ['alive', 'cx', 'cy', 'ax', 'ay', 'facing', 'width', 'spacing', 'shift', 'engaged', 'morale',
@@ -10,7 +11,7 @@ export const FORMS = ['line', 'phalanx', 'shieldwall', 'column', 'orb', 'crescen
 export const ORDERS = ['hold', 'defend', 'advance', 'charge', 'skirmish', 'withdraw', 'surrender', 'shoot'] as const;
 
 export type ToWorker =
-  | { type: 'init'; id: string; seed: number; per: number; custom?: BattleDoc }
+  | { type: 'init'; id: string; seed: number; per: number; custom?: BattleDoc; survivors?: Survivors }
   /** Run this many steps, then send a snapshot. `recycle` returns the previous snapshot's buffers for reuse. */
   | { type: 'run'; steps: number; recycle?: ArrayBuffer[] };
 

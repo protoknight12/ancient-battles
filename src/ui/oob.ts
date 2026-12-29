@@ -13,7 +13,7 @@
 import type { Camera } from '../gpu/renderer';
 import type { CommanderDef, DivisionDef, Scenario } from '../sim/types';
 import { State, type Regiment } from '../sim/world';
-import type { WorldView as World } from '../sim/view';
+import { lossesText, newTally, tally, type Tally, type WorldView as World } from '../sim/view';
 
 
 
@@ -48,6 +48,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 };
 
+/** Is there room for open panels beside the map? On smaller screens they start folded, so the fighting stays in view. */
+export const roomy = () => window.innerWidth >= 1200 && window.innerHeight >= 600;
+
 export class OrderOfBattle {
   private scenario!: Scenario;
   private world!: World;
@@ -55,6 +58,8 @@ export class OrderOfBattle {
   private markers: Marker[] = [];
   private bios = new Map<string, CommanderDef>();
   private cardFor: HTMLElement | null = null;
+  /** Whose card was open when the current tap began. */
+  private tapped: HTMLElement | null = null;
   /** Every name link, so a fallen commander is struck through everywhere. */
   private links = new Map<string, HTMLElement[]>();
   showMarkers = true;
@@ -66,7 +71,14 @@ export class OrderOfBattle {
     /** Called when the user clicks a commander or regiment: centre the camera there. */
     private focus: (x: number, y: number) => void,
     private prefs: { get: (k: string, d: string) => string; set: (k: string, v: string) => void },
-  ) {}
+  ) {
+    // Capture phase, so it runs before the name's own handlers: they decide whether the card opens again.
+    document.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && this.cardFor?.contains(e.target as Node)) return;
+      this.tapped = this.cardFor;
+      this.hideCard();
+    }, true);
+  }
 
   /** Commander details by name (falls back to a bare entry for unlisted names). */
   commander(name: string, fallbackTitle?: string): CommanderDef {
@@ -124,8 +136,7 @@ export class OrderOfBattle {
     if (!this.links.has(name)) this.links.set(name, []);
     this.links.get(name)!.push(a);
     if (fallbackTitle) a.dataset.title = fallbackTitle;
-    a.addEventListener('mouseenter', () => this.showCard(a));
-    a.addEventListener('mouseleave', () => this.hideCard(a));
+    this.cardOn(a);
     a.addEventListener('click', (e) => {
       e.stopPropagation();
       const m = this.markers.find((mk) => mk.name === name);
@@ -143,7 +154,7 @@ export class OrderOfBattle {
     const tog = el('span', 'oob-tog');
     head.append(title, tog);
     const body = el('div', 'oob-body');
-    const open = this.prefs.get('oob', '1') === '1';
+    const open = this.prefs.get('oob', roomy() ? '1' : '0') === '1';
     body.classList.toggle('hidden', !open);
     tog.textContent = open ? '▾' : '▸';
     head.onclick = () => {
@@ -233,31 +244,38 @@ export class OrderOfBattle {
   update() {
     const w = this.world;
     for (const g of this.groups) {
-      let men = 0, alive = 0, arrived = false;
+      const total = newTally();
+      let arrived = false;
       for (const rr of g.regRows) {
         const r = rr.r;
-        const per = r.def.menPerUnit ?? 1;
-        let a = 0;
-        for (const u of r.units) if (w.state[u] === State.Active || w.state[u] === State.Waiting) a++;
-        men += r.initial * per;
-        alive += a * per;
+        const t = tally(r, w.state);
+        tally(r, w.state, total);
         if (r.arrived) arrived = true;
-        rr.countEl.textContent = (a * per).toLocaleString();
+        // A regiment that is gone shows how many got away or were taken.
+        const gone = t.menAlive === 0;
+        rr.countEl.textContent = (gone ? Math.max(t.left, t.taken) : t.menAlive).toLocaleString();
+        rr.countEl.title = this.losses(t);
         let st = '', cls = '';
         if (!r.arrived) { st = 'not yet arrived'; cls = 'later'; }
-        else if (r.surrendered) { st = 'surrendered'; cls = 'bad'; }
-        else if (a === 0 && !(r.routed && r.alive > 0)) { st = 'destroyed'; cls = 'bad'; }
+        else if (r.surrendered || (gone && t.taken > t.left)) { st = 'surrendered'; cls = 'bad'; }
+        else if (gone && t.left) { st = 'left the field'; cls = 'later'; }
+        else if (gone) { st = r.type.ship ? 'sunk' : 'destroyed'; cls = 'bad'; }
         else if (r.routed) { st = 'routing'; cls = 'bad'; }
         else if (r.engaged > 0) { st = 'fighting'; cls = 'fight'; }
         else st = FORM_NAMES[r.form] ?? r.form;
         rr.statusEl.textContent = st;
         rr.statusEl.className = 'status ' + cls;
-        rr.row.classList.toggle('dim', !r.arrived || a === 0);
+        rr.row.classList.toggle('dim', !r.arrived || gone);
       }
-      g.countEl.textContent = `${alive.toLocaleString()} / ${men.toLocaleString()}`;
+      g.countEl.textContent = `${total.menAlive.toLocaleString()} / ${total.men.toLocaleString()}`;
+      g.countEl.title = this.losses(total);
       g.rowEl.classList.toggle('dim', !arrived && g.regRows.length > 0);
     }
     for (const r of w.regiments) if (r.def.commander && r.commanderUnit >= 0) this.markFallen(r.def.commander, r);
+  }
+
+  private losses(t: Tally) {
+    return lossesText(t, !!this.scenario.naval) || 'No losses yet';
   }
 
   private markFallen(name: string, r: Regiment) {
@@ -297,8 +315,7 @@ export class OrderOfBattle {
     m.dataset.name = name;
     const div = group?.div ?? this.scenario.divisions?.find((d) => d.id === reg?.def.division);
     if (div?.commanderTitle) m.dataset.title = div.commanderTitle;
-    m.addEventListener('mouseenter', () => this.showCard(m));
-    m.addEventListener('mouseleave', () => this.hideCard(m));
+    this.cardOn(m);
     this.layer.appendChild(m);
     return { el: m, name, reg, group, fallen: false };
   }
@@ -343,6 +360,9 @@ export class OrderOfBattle {
     if (!this.showMarkers) return;
     // Labels shrink when zoomed far out so they don't hide the battle.
     const small = cam.zoom / dpr < 1.2;
+    // Where names would lie over each other, the later one shrinks to its coloured dot (hover or tap it for the name).
+    const placed: { x: number; y: number; w: number }[] = [];
+    const charW = small ? 6 : 7.2, h = small ? 17 : 21;
     for (const m of this.markers) {
       const p = this.markerPos(m);
       if (!p) { m.el.style.display = 'none'; continue; }
@@ -362,11 +382,31 @@ export class OrderOfBattle {
       m.el.style.display = '';
       m.el.classList.toggle('small', small);
       m.el.classList.toggle('rear', !m.reg);
+      const width = (m.name.length + (m.fallen ? 2 : 0)) * charW + 24;
+      const clash = placed.some((q) => Math.abs(q.y - y) < h && x < q.x + q.w && q.x < x + width);
+      if (!clash) placed.push({ x, y, w: width });
+      m.el.classList.toggle('dot', clash);
       m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
   }
 
   // ------------------------------------------------------------------ hover card
+
+  /**
+   * A mouse shows the card while it is over the name. A finger has no hover: a tap opens the card, and it stays until the
+   * next tap anywhere (see the constructor).
+   */
+  private cardOn(anchor: HTMLElement) {
+    anchor.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.showCard(anchor); });
+    anchor.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.hideCard(anchor); });
+    let wasOpen = false, touch = false;
+    anchor.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; wasOpen = this.tapped === anchor; });
+    anchor.addEventListener('click', () => {
+      if (!touch) return;
+      if (wasOpen) this.hideCard(anchor);
+      else this.showCard(anchor);
+    });
+  }
 
   private showCard(anchor: HTMLElement) {
     const name = anchor.dataset.name!;

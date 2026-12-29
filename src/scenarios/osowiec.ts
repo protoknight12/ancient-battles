@@ -131,7 +131,7 @@ export function buildOsowiec(meta: HeightmapMeta, elevation: Float32Array): Scen
 
     // ------------------------------------------------ Russia: the counterattack
     co('13th Company, 226th', 'russia', 'russian-gassed', 120, 4300, 2750, W, { division: 'ru-counter',
-      commander: 'Sub-Lieutenant Vladimir Kotlinsky', commanderFalls: true,
+      commander: 'Sub-Lieutenant Vladimir Kotlinsky', commanderFalls: true, commanderFallsAt: 335,
       orders: [{ at: 150, order: 'charge', target: '18th Landwehr, I Battalion' }, { at: 350, order: 'advance', waypoint: g(2900, 2400) }] }),
     co('8th Company, 226th', 'russia', 'russian-gassed', 120, 4200, 3400, W, { division: 'ru-counter',
       orders: [{ at: 165, order: 'charge', target: '76th Landwehr, I Battalion' }, { at: 350, order: 'advance', waypoint: g(2750, 3400) }] }),
@@ -180,7 +180,7 @@ export function buildOsowiec(meta: HeightmapMeta, elevation: Float32Array): Scen
       'rolls over the field position in front of the forts. The defenders have no real masks. The 11th Landwehr Division follows the cloud to occupy the empty trenches. ' +
       'Then the survivors, coughing blood, rags over their faces, come out to meet it with the bayonet.',
     notes: [
-      'One circle stands for 5 men (one gun for each artillery or machine gun circle). Seven hours are compressed into eight minutes and marches are sped up six times.',
+      'One circle stands for {men} (one gun for each artillery or machine gun circle). Seven hours are compressed into eight minutes and marches are sped up six times.',
       'German strength is usually given as about 7,000 infantry in 14 battalions with 30 gas batteries; some Russian studies say far fewer men were actually engaged (a few patrols of the 75th and 76th Landwehr) and German records list about 200 casualties.',
       'The "60 dead men against 7,000" of popular retellings is legend. The 13th Company (sometimes given as 60 to 100 men) led the best known charge, but the 8th and 14th Companies, fortress sappers and several thousand reserves also counterattacked, with the fortress artillery.',
       'The blood, the lung tissue and the name "Attack of the Dead Men" come from later writing (the phrase goes back to S. Khmelkov, 1939). That the Germans trampled each other on their own wire is told in popular accounts and is not confirmed.',
@@ -197,6 +197,7 @@ export function buildOsowiec(meta: HeightmapMeta, elevation: Float32Array): Scen
     // Chlorine and bromine on a light westerly wind.
     gas: { at: 8, x1: 1650, y1: 700, x2: 1650, y2: 4800, wx: 24, wy: 0, depth: 900, reach: 3900, damage: 3 },
     speedFactor: 6,
+    damageFactor: 0.45,
     events: [
       { at: 0, text: '6 August 1915, 4:00 in the morning. German guns open on Osowiec, and the wind is from the west.', sound: 'horn' },
       { at: 8, text: 'The gas cylinders are opened. A yellow-green wall of chlorine rolls towards the Russian lines.' },

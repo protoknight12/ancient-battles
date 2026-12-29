@@ -36,21 +36,59 @@ export interface WorldView {
   readonly evType: Uint8Array; readonly evX: Float32Array; readonly evY: Float32Array;
   /** Captions raised by the simulation; the UI shifts them off. */
   readonly messages: string[];
-  factionStats(): { faction: FactionDef; men: number; menAlive: number }[];
+  factionStats(): FactionStats[];
+}
+
+/** What became of a body of men (or of ships). `men` is the sum of the rest. */
+export interface Tally {
+  men: number;
+  /** Still with the army: fighting, not yet arrived, or running. */
+  menAlive: number;
+  /** Killed or wounded. The simulation does not tell the two apart: these men are out of the fight. */
+  dead: number;
+  /** Went through the ice, or a ship sunk. */
+  drowned: number;
+  /** Left the field alive: withdrawn, or fled beyond the edge. */
+  left: number;
+  taken: number;
+}
+export interface FactionStats extends Tally { faction: FactionDef }
+
+export const newTally = (): Tally => ({ men: 0, menAlive: 0, dead: 0, drowned: 0, left: 0, taken: 0 });
+
+/** Adds a regiment's men to a tally, by what has become of them. */
+export function tally(r: Regiment, state: Uint8Array, t: Tally = newTally()): Tally {
+  const per = r.def.menPerUnit ?? 1;
+  t.men += r.initial * per;
+  for (const u of r.units) {
+    const s = state[u];
+    if (s === 0 /* Dead */) t.dead += per;
+    else if (s === 3 /* Drowned */) t.drowned += per;
+    else if (s === 4 /* Fled */) t.left += per;
+    else if (s === 5 /* Surrendered */) t.taken += per;
+    else t.menAlive += per;
+  }
+  return t;
+}
+
+/** "1,310 killed or wounded, 90 left the field", or '' while nobody has been lost. */
+export function lossesText(t: Tally, naval: boolean): string {
+  const n = (v: number, what: string) => (v ? [`${v.toLocaleString()} ${what}`] : []);
+  return (naval
+    ? [...n(t.dead + t.drowned, 'sunk'), ...n(t.taken, 'taken'), ...n(t.left, 'got away')]
+    : [...n(t.dead, 'killed or wounded'), ...n(t.drowned, 'drowned'), ...n(t.left, 'left the field'), ...n(t.taken, 'captured')]).join(', ');
 }
 
 /** Per-faction counts for the HUD (shared by World and RemoteWorld). */
-export function factionStats(w: Pick<WorldView, 'factions' | 'regiments' | 'state'>) {
+export function factionStats(w: Pick<WorldView, 'factions' | 'regiments' | 'state'>): FactionStats[] {
   return w.factions.map((f, fi) => {
-    let men = 0, menAlive = 0;
+    const t = newTally();
     for (const r of w.regiments) {
       if (r.faction !== fi) continue;
       // A side that came by sea is counted in ships, not in the men it put on an islet.
       if (!r.type.ship && w.regiments.some((o) => o.type.ship && o.side === r.side)) continue;
-      const per = r.def.menPerUnit ?? 1;
-      men += r.initial * per;
-      for (const u of r.units) if (w.state[u] === 1 /* Active */ || w.state[u] === 6 /* Waiting */) menAlive += per;
+      tally(r, w.state, t);
     }
-    return { faction: f, men, menAlive };
+    return { faction: f, ...t };
   });
 }

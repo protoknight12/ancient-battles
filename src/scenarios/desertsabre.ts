@@ -183,6 +183,7 @@ export async function desertSabre(): Promise<Scenario> {
     iraqi('Western Kuwait infantry', 'iraqi-infantry', 14000, ll(28.98, 47.05), S, 'iq-kuwait', [surrender(T(24, 18), ll(28.98, 47.05))]),
     // The counterattack out of the burning Burgan oilfield on 25 February.
     iraqi('5th Mechanised Division', 'bmp', 6000, burgan, S, 'iq-kuwait', [{ at: T(25, 8), order: 'advance', target: '1st Marine infantry' }]),
+    iraqi('III Corps artillery', 'iraqi-gun', 1500, ll(29.1, 47.7), S, 'iq-kuwait'),
     iraqi('3rd Armoured Division', 't72', 8000, ll(29.2, 47.45), S, 'iq-kuwait', [flee(T(25, 18), basra, 3)]),
     iraqi('Kuwait City garrison', 'iraqi-infantry', 25000, ll(29.3, 47.82), S, 'iq-kuwait', [flee(T(25, 0), basra, 5)]),
     iraqi('IV Corps reserve', 'iraqi-infantry', 20000, ll(29.55, 47.3), S, 'iq-kuwait', [surrender(T(25, 16), ll(29.55, 47.3))]),
@@ -211,12 +212,12 @@ export async function desertSabre(): Promise<Scenario> {
       'After five weeks of bombing, the coalition attacks on the ground. The Marines and Arab forces drive into Kuwait to fix the Iraqi army, ' +
       'while far to the west two American corps, with British and French divisions, swing through the empty desert of Iraq and turn east onto the Republican Guard.',
     notes: [
-      'One circle stands for 100 men with their vehicles. Aircraft and helicopter circles are flights, not single machines. One hour passes every 4 seconds.',
+      'One circle stands for {men} with their vehicles. Aircraft and helicopter circles are flights, not single machines. One hour passes every 4 seconds.',
       'The map is drawn at 1:250 and the vehicles larger than true size. Weapon ranges are scaled to the map, keeping their order: Abrams and Challenger guns far outrange the T-72 and T-55.',
       'Poison gas was not used in this campaign, though coalition troops advanced in protective suits for fear of it.',
       'Iraqi losses shown here (killed, wounded and knocked-out crews together) are a game estimate and probably high.',
       'Iraqi strengths are very uncertain: many units were far under strength after the air campaign and desertion. Tens of thousands surrendered.',
-      'Coalition battle deaths in the ground war were low, a few hundred. Iraqi dead are estimated anywhere from several thousand to tens of thousands.',
+      'The coalition lost 292 dead in the whole war, about half of them by enemy action, and several hundred wounded. One circle is 100 men, so the losses here can only be rough. Iraqi dead are estimated anywhere from several thousand to tens of thousands.',
       'The retreat from Kuwait City was caught on the Jahra road north of Mutla Ridge, the "Highway of Death".',
       'President Bush announced a ceasefire from 08:00 on 28 February. Much of the Republican Guard escaped to Basra.',
     ],

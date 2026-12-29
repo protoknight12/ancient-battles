@@ -69,7 +69,7 @@ async function make(legend: boolean): Promise<Scenario> {
       'Crusaders of the Livonian Order, the Bishop of Dorpat and Danish vassals advance across frozen Lake Teploe in their wedge (the "great swine"), ' +
       'Estonian levies inside it. Prince Alexander Yaroslavich of Novgorod waits on the eastern shore with the Novgorod militia in the centre and cavalry on the wings.',
     notes: [
-      'One circle stands for 2 men. The numbers are modern estimates; the sources give very few.',
+      'One circle stands for {men}. The numbers are modern estimates; the sources give very few.',
       legend
         ? 'This version follows the later legend, made famous by Eisenstein\'s 1938 film: heavy knights crowding on the ice break through it.'
         : 'The contemporary sources (the Novgorod First Chronicle and the Livonian Rhymed Chronicle) say nothing of the ice breaking, so here it holds.',

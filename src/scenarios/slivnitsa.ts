@@ -263,7 +263,7 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
         'At Slivnitsa, 30 km from the capital, about 12,000 Bulgarians hold a line of trenches across the road. For three days the Serbs attack, ' +
         'while Bulgarian battalions arrive one after another along the Sofia road after forced marches from the other end of the country.',
       notes: [
-        'One circle stands for 10 men, and each gun circle for one gun. Three days are compressed into about eleven minutes, and marches are sped up fourteen times (the battlefield is 11 km across).',
+        'One circle stands for {men}, and each gun circle for one gun. Three days are compressed into about eleven minutes, and marches are sped up fourteen times (the battlefield is 11 km across).',
         'Strength: Bulgarians about 12,000 on the first day, rising to about 30,000 as the reinforcements arrive (sources give up to 32,000). Serbs about 25,000, rising to about 40,000 with the Drina and Morava divisions.',
         'Weapons: the Serbs had the better rifle (Mauser-Milovanović M1880); the Bulgarians had the Russian Berdan II but modern steel Krupp guns, against Serbian La Hitte muzzle-loaders. Both used black powder, hence the smoke.',
         'The Bulgarian regiment names in the line are representative: the sources name the 1st Sofia, 3rd Bdin, 4th Pleven and 7th Preslav regiments, the 4th Thracian and 2nd Sofia battalions and volunteer detachments at Slivnitsa; the exact placement of each battalion is approximate.',
@@ -277,7 +277,7 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
       factions: FACTIONS,
       regiments,
       speedFactor: 14,
-      damageFactor: 1.1,
+      damageFactor: 0.68,
       events: [
         { at: 0, text: '17 November 1885, morning. Rain and mist over Slivnitsa. The Serbian Danube and Šumadija divisions face the Bulgarian trenches across the Dragoman road.', sound: 'horn' },
         { at: 35, text: 'Prince Alexander sends three battalions against the Serbian right. They surprise the Danube Division in the mist.', sound: 'cry' },

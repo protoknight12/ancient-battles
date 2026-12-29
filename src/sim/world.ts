@@ -728,6 +728,9 @@ export class World {
         if (o.panic && !r.routed && !r.surrendered) this.rout(r);
       }
 
+      const fallsAt = r.def.commanderFalls ? r.def.commanderFallsAt : undefined;
+      if (fallsAt !== undefined && t >= fallsAt && t - DT < fallsAt && this.live(r.commanderUnit)) this.kill(r.commanderUnit, State.Dead);
+
       let sx = 0, sy = 0, alive = 0;
       for (const u of r.units) {
         const st = this.state[u];
@@ -1266,10 +1269,10 @@ export class World {
     return ms > 1 ? Math.max(0.03, 1 / Math.sqrt(ms) / 2) : 1;
   }
 
-  /** A named commander who survived the real battle: wounded at worst, never killed or drowned. */
+  /** A named commander who survived the real battle, or whose hour has not come yet: wounded at worst, never killed or drowned. */
   protectedCommander(u: number) {
     const r = this.regiments[this.reg[u]];
-    return u === r.commanderUnit && !!r.def.commander && !r.def.commanderFalls;
+    return u === r.commanderUnit && !!r.def.commander && (!r.def.commanderFalls || this.time < (r.def.commanderFallsAt ?? 0));
   }
 
   /** A hand-to-hand blow. */
