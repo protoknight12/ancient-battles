@@ -50,6 +50,11 @@ Owner: Boyan. Local folder: `D:\Projects\2dBattleSimulator`. Run it with `npm in
 | `src/map/labels.ts` | Draws the region names on the `#labels` 2D canvas over the WebGPU view. |
 | `src/scenarios/custom.ts`, `src/ui/editor.ts`, `src/ui/store.ts` | The battle creator: the saved battle document (validation, share codes), its panel and map gestures, and localStorage. See "Battle creator". |
 | `src/ui/timeline.ts`, `src/ui/report.ts`, `src/scenarios/aftermath.ts` | The bar of key moments, the "What really happened" card, and its texts. See "Timeline" and "Lesson texts". |
+| `src/map/aids.ts` | Overview map, scale bar, height colours, march arrows. `RAMP` mirrors `ramp` in `gpu/shaders.ts`: change both. |
+| `src/map/director.ts`, `src/map/weather.ts` | The automatic camera; drawing of weather, night and goals. |
+| `src/ui/regCard.ts`, `src/ui/battleCards.ts` | The card of a clicked regiment; the battle menu with pictures. |
+| `src/scenarios/variants.ts` | "What if" switches. See "What if". |
+| `src/i18n.ts`, `src/lang/` | Languages. See "Languages". |
 | `src/ui/oob.ts` | Order of battle panel, commander markers on the map, commander hover cards, commanders in the briefing. |
 | `src/main.ts` | UI: battle menu, Play, speed, briefing, HUD, camera controls, settings saved in localStorage under `abd:`. |
 | `tools/build_terrain.py` | Rebuilds `public/data/*.bin/json` from the DEM tiles: `python tools/build_terrain.py slivnitsa campaign1885` builds only the named maps. |
@@ -146,7 +151,8 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **✎ Create** in the top bar. Tabs: Map (name, description, YouTube music, size, men per circle, march speed, save/open files), Terrain (raise, lower, set height, smooth, random hills; below 0 m is water), Factions (colour, flag, side), Units (place, drag, edit, commander name), Build (stone wall, palisade, gate, sandbags, trench, wire, ready-made fort), Regions (provinces and region names). Structures and siege machines are placed in the Units tab.
 - A custom battle is a `BattleDoc`; `toScenario` turns it into a normal `Scenario`, so the simulation and renderer treat it like a premade one. The worker is sent the document itself.
 - Saved in localStorage (`abd:custom`) on every change. Shared as a `#b=<code>` link (gzip + base64url) or a `.battle` file. Codes are untrusted: everything goes through `check` in `custom.ts`. **A new field must be added there too**, or it is dropped on load.
-- Not in the creator yet: ice, timed orders and waypoints, captions, time limits, real-world terrain.
+- **Story tab:** captions, time limit with a winner, places to hold (goals), weather. A regiment can have later orders with their own destination and target. The Terrain tab paints forest, road, bridge and marsh and can freeze the water; the Build tab places houses.
+- **Start from a real battle:** `fromScenario` in `custom.ts` turns a premade battle into a document with its real ground, armies and orders. A copy keeps its map size. When a scenario gets a new field, `fromScenario`, `toScenario` and `check` all need it, and **a new flag file needs its name in `FLAGS`**, or copies lose that flag.
 
 ## Timeline
 - The simulation only runs forwards. `History` (`sim/history.ts`) copies the whole state every 12 s (0.3-0.6 MB each, at most 220 MB; then every second one is dropped). `Sim.seek(time)` loads the last keyframe before the moment and steps on from there. The same seed always gives the same battle, so **anything that changes during a battle must be a plain field, a typed array or a list on `World`, a regiment or `Fleet`** (they are saved by themselves), or be added to `World.save`/`load` by hand (terrain ice and walls, `announced`). Random numbers only through `World.rand`.
@@ -157,6 +163,23 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - `World.checkVictory`: a side is beaten when no regiment of it still stands (`stands`). Aircraft only count for a side that has nothing else.
 - **Time limit:** the named winner has to have earned it: a quarter of his men still standing, and at most `timeLimit.enemyBelow` of the other side (set it where he has to take something: Jerusalem, the last stand, Desert Sabre). Otherwise the other side wins, and the text says that history went differently.
 - **Stalemate** (`STALEMATE`, only without a time limit): a minute in which nobody was hurt, no regiment moved and nothing is still to come. The banner says "No decision".
+
+- **Goals** (`Scenario.goals`): a side wins by holding a place for some seconds without a break. Omaha Beach is won this way.
+
+## Ground, weather and special orders
+- `TerrainDef.ground` holds one `GROUND` value per height sample: forest (slower, half the shots stopped), road (faster), bridge (crosses water), marsh (slower).
+- `Scenario.weather`: rain, fog, snow, night, sandstorm, each from one moment to another. They shorten sight and shooting and slow the march. **`look: true` only draws it**; use it in battles whose numbers were balanced without weather (Slivnitsa, Shipka).
+- `OrderChange.vigour` (0 to 1): from then on the regiment strikes and shoots less. Used for the Romans in the ring at Cannae and for the pinned companies at Omaha.
+- `UnitType.art`: drawn this many metres across, never turned to aim, and field guns do not wear it down (the destroyers).
+
+## What if
+- `VARIANTS` in `scenarios/variants.ts`: each battle's switches in the briefing. A variant returns a changed copy of the scenario and must drop the captions that would no longer be true (`without`). The report then says that history was changed.
+
+## Languages
+- English text is the key: `tr('Play')`, with `{0}` for values. **Every visible text goes through `tr`**, and every new or changed text needs its Bulgarian line in `src/lang/bg/ui.ts` or `src/lang/bg/<battle>.ts`. A missing one shows in English.
+- The simulation always works with the English names. `localize(scenario)` translates a copy for the screen; `RegimentDef.key` keeps the English name.
+- Messages that arrive filled in ("Leonidas has fallen.") are matched against the entries with `{0}`, and the parts are translated too. Bulgarian wordings avoid grammar that depends on the name ("Пробив: северната стена!").
+- The first visit follows the browser's language; the choice is in the settings row.
 
 ## Lesson texts
 - `ScenarioEvent.kind`: leave out for agreed history, `'source'` for something only a source tells, `'legend'` for stories historians doubt. The caption shows it. What the simulation itself announces is tagged "In this simulation".
@@ -188,6 +211,9 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 | `thermopylae-1` | Thermopylae, days 1–2 | 2 men (5 as authored) | The Greeks hold until the time limit (570 s). The Medes and Cissians leave the field; the Immortals lose about 900 and are called back at 440 s. About 50 of the 300 Spartans are lost (about 150 at 5 men per circle, so that level is marked unbalanced). |
 | `thermopylae-3` | Thermopylae, last stand | 2 men (4 authored) | Leonidas falls in the open at 130 s, the Immortals arrive at 170 s, the Greeks go back through the wall to the hillock (about 1500, 930), the Thebans surrender, and the rest die there. The Persians win at the time limit (560 s) at the latest. |
 | `salamis` | Salamis, Sept 480 BC | 1 ship (Psyttaleia: 2 men) | The Greeks win at nightfall (620 s). About 100 Greek ships sunk or taken and 210 Persian, the rest of the King's fleet partly in flight. The Psyttaleia garrison is wiped out. |
+| `gaugamela` | Gaugamela, 1 Oct 331 BC | 50 men (map 1:5) | Darius flees and Macedon wins at 420 s. About 7,000 Macedonian and 22,000-25,000 Persian losses. |
+| `cannae` | Cannae, 2 Aug 216 BC | 50 men (map 1:4) | The ring closes at about 290 s; Carthage wins at the time limit (600 s). About 15,000 Carthaginian and 50,000-58,000 Roman losses. |
+| `omaha` | Omaha Beach, 6 June 1944 | 10 men (map 1:2.5) | The Americans win by holding Saint-Laurent at about 455 s. 1,500-1,900 American and about 1,500 German losses. |
 | `jerusalem` | Storming of Jerusalem, 13-15 July 1099 | 5 men (1 per engine) | The crusaders win by the time limit (720 s). The ram opens the outer wall, the north towers bridge at about 280 s, a south tower or ram gets in by about 370 s. About 1,600-2,000 crusaders and 3,500-4,200 defenders lost. No commander dies. Raymond's tower is often wrecked. |
 | `ice` | Battle on the Ice, 1242 | 1 man (2 authored) | The Rus win by about 440 s after the flank charges at 200 and 212 s. No one drowns. |
 | `ice-legend` | Battle on the Ice, legend | 1 man (2 authored) | As above, plus about 140 crusaders drowned. Almost no Rus drown. |
@@ -204,6 +230,14 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - **Type check:** `npx tsc --noEmit`. **Build:** `npm run build`.
 
 ## Changelog
+
+### 2026-12-29: New features (group 4 of the testers' ideas)
+- **Bulgarian** for the whole site: interface, creator, all battles. See "Languages".
+- **Three battles:** Gaugamela, Cannae, Omaha Beach, with real ground (`build_terrain.py`), new units, flags and "What if" switches. Many strengths and places are estimates; each briefing says which.
+- **Watching:** automatic camera, regiment cards on click, march arrows, overview map with scale and heights, battle menu with pictures (`public/art/battles/<id>.jpg`, 480 x 270; a new battle needs one), "What if" switches.
+- **Creator:** start from a real battle, later orders, captions, time limit, places to hold, weather, forests, roads, bridges, marsh, ice, houses.
+- **Weather** in Slivnitsa (rain, fog, nights) and Shipka (nights) is only drawn.
+- All 14 battles run headless at default detail: historical winners in all. The older 11 end as before.
 
 ### 2026-12-29: Bugs and speed (group 3 of the testers' findings)
 - Aircraft-only armies fight on and hunt over the whole map; battles in which nobody can reach the other end with "No decision"; preset winners must earn it. See "How a battle ends".
@@ -367,5 +401,4 @@ Gunpowder era (1885), added for the Serbo-Bulgarian War:
 - WebGPU renderer (height-coloured terrain, instanced sprites), simulation core, first test battles, camera controls.
 
 ## Next up
-- Creator extras: trenches and walls, timed orders, captions, starting from real terrain.
-- More premade battles.
+- Nothing is planned. Not tested yet: a real phone and a real graphics card (all checks used software graphics and an emulated phone).

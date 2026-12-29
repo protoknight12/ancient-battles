@@ -10,6 +10,7 @@
  *
  * Data format: see "Divisions and commanders" in PROJECT_NOTES.md.
  */
+import { tr } from '../i18n';
 import type { Camera } from '../gpu/renderer';
 import type { CommanderDef, DivisionDef, Scenario } from '../sim/types';
 import { State, type Regiment } from '../sim/world';
@@ -125,7 +126,7 @@ export class OrderOfBattle {
 
   private sideName(side: number) {
     const sc = this.scenario;
-    return sc.sideNames?.[side] ?? sc.factions.find((f) => f.side === side)?.name ?? `Side ${side + 1}`;
+    return sc.sideNames?.[side] ?? sc.factions.find((f) => f.side === side)?.name ?? tr('Side {0}', side + 1);
   }
 
   // ------------------------------------------------------------------ panel
@@ -150,7 +151,7 @@ export class OrderOfBattle {
     const p = this.panel, sc = this.scenario;
     p.replaceChildren();
     const head = el('div', 'oob-head');
-    const title = el('span', undefined, 'Order of battle');
+    const title = el('span', undefined, tr('Order of battle'));
     const tog = el('span', 'oob-tog');
     head.append(title, tog);
     const body = el('div', 'oob-body');
@@ -216,7 +217,7 @@ export class OrderOfBattle {
           const status = el('span', 'status');
           const count = el('span', 'count');
           rr.append(status, count);
-          rr.title = 'Click to look at this regiment';
+          rr.title = tr('Click to look at this regiment');
           rr.onclick = () => this.focusRegiment(r);
           regs.appendChild(rr);
           g.regRows.push({ r, countEl: count, statusEl: status, row: rr, cmdEl });
@@ -226,7 +227,7 @@ export class OrderOfBattle {
           tw.textContent = hid ? '▸' : '▾';
           this.prefs.set(key, hid ? '0' : '1');
         };
-        row.title = 'Click to show or hide the regiments';
+        row.title = tr('Click to show or hide the regiments');
         box.appendChild(regs);
         body.appendChild(box);
       }
@@ -263,7 +264,7 @@ export class OrderOfBattle {
         else if (r.routed) { st = 'routing'; cls = 'bad'; }
         else if (r.engaged > 0) { st = 'fighting'; cls = 'fight'; }
         else st = FORM_NAMES[r.form] ?? r.form;
-        rr.statusEl.textContent = st;
+        rr.statusEl.textContent = tr(st);
         rr.statusEl.className = 'status ' + cls;
         rr.row.classList.toggle('dim', !r.arrived || gone);
       }
@@ -275,7 +276,7 @@ export class OrderOfBattle {
   }
 
   private losses(t: Tally) {
-    return lossesText(t, !!this.scenario.naval) || 'No losses yet';
+    return lossesText(t, !!this.scenario.naval) || tr('No losses yet');
   }
 
   private markFallen(name: string, r: Regiment) {
@@ -417,10 +418,10 @@ export class OrderOfBattle {
     if (c.bio) rows.push(el('div', 'cc-bio', c.bio));
     if (c.fate) {
       const f = el('div', 'cc-fate');
-      f.append(el('b', undefined, 'In this battle: '), document.createTextNode(c.fate));
+      f.append(el('b', undefined, tr('In this battle: ')), document.createTextNode(c.fate));
       rows.push(f);
     }
-    if (!c.bio && !c.fate) rows.push(el('div', 'cc-none', 'No more is recorded about him.'));
+    if (!c.bio && !c.fate) rows.push(el('div', 'cc-none', tr('No more is recorded about him.')));
     this.card.replaceChildren(...rows);
     this.card.classList.remove('hidden');
     this.cardFor = anchor;
@@ -456,7 +457,7 @@ export class OrderOfBattle {
     for (const side of sides) {
       items.length = 0;
       const army = sc.armies?.find((a) => a.side === side);
-      add(army?.commander, army ? `in command of the ${army.name.replace(/^the /i, '').replace(/^Army\b/, 'army')}` : '');
+      add(army?.commander, army ? tr('in command of the {0}', army.name.replace(/^the /i, '').replace(/^Army\b/, 'army')) : '');
       for (const g of this.groups) {
         if (this.factionOf(g.div.faction).side !== side) continue;
         add(g.div.commander, g.div.name, g.div.commanderTitle);

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- gi-1944: US infantryman, 1944: M1 Garand, M1 helmet with net, assault vest. 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<ellipse cx="-0.2" cy="0" rx="0.4" ry="0.5" fill="#7a7650" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.04" cy="0" r="0.35" fill="#5d6640" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.24 -0.16L0.16 0.16M-0.24 0.16L0.16 -0.16M-0.04 -0.28L-0.04 0.28M-0.32 0L0.24 0" fill="none" stroke="#49502f" stroke-width="0.04" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="-0.04" cy="0" r="0.12" fill="#ffffff" stroke="#2a1f17" stroke-width="0.07" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M-0.3 0.42L0.3 0.33" fill="none" stroke="#2a1f17" stroke-width="0.32" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.3 0.42L0.3 0.33" fill="none" stroke="#8a5a30" stroke-width="0.14" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0.2 0.34L1.0 0.16" fill="none" stroke="#2a1f17" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.2 0.34L1.0 0.16" fill="none" stroke="#8a5a30" stroke-width="0.11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0.9500000000000001 0.17L1.3 0.1" fill="none" stroke="#2a1f17" stroke-width="0.21" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.9500000000000001 0.17L1.3 0.1" fill="none" stroke="#3c3f44" stroke-width="0.06" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="0.12" cy="0.38" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.72" cy="0.25" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

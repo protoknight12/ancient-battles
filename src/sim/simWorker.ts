@@ -8,6 +8,7 @@ import { World } from './world';
 import { History } from './history';
 import { withMenPerCircle } from '../scenarios/scale';
 import { withSurvivors } from '../scenarios/carry';
+import { withVariants } from '../scenarios/variants';
 import { toScenario } from '../scenarios/custom';
 import { FORMS, ORDERS, REG_FIELDS, type FromWorker, type Snapshot, type ToWorker } from './protocol';
 
@@ -71,7 +72,7 @@ function snapshot(w: World, stepMs: number): { snap: Snapshot; transfer: ArrayBu
     pCount: p, px0: copy(w.px0, p), py0: copy(w.py0, p), px1: copy(w.px1, p), py1: copy(w.py1, p), pt: copy(w.pt, p), pdur: copy(w.pdur, p), pkind: copy(w.pkind, p),
     puffX: copy(w.puffX), puffY: copy(w.puffY), puffAge: copy(w.puffAge), puffSize: copy(w.puffSize),
     evCount: w.evCount, evType: copy(w.evType, w.evCount), evX: copy(w.evX, w.evCount), evY: copy(w.evY, w.evCount),
-    messages: w.messages.splice(0), reg, ice, works,
+    messages: w.messages.splice(0), goals: w.goalHeld.slice(), reg, ice, works,
   };
   w.evCount = 0;
   const transfer: ArrayBuffer[] = [];
@@ -98,7 +99,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   try {
     if (m.type === 'init') {
       const entry = SCENARIOS.find((s) => s.id === m.id) ?? SCENARIOS[0];
-      const build = async () => new World(withSurvivors(withMenPerCircle(m.custom ? toScenario(m.custom) : await entry.make(), m.per), m.survivors), m.seed);
+      const build = async () => new World(withSurvivors(withMenPerCircle(m.custom ? toScenario(m.custom) : withVariants(await entry.make(), entry.id, m.what), m.per), m.survivors), m.seed);
       const w = world = await build();
       history = new History(w);
       lastWorks = 0;

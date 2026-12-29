@@ -1,5 +1,6 @@
 import type { Scenario } from '../sim/types';
 import type { WorldView } from '../sim/view';
+import { tr } from '../i18n';
 import { tally } from '../sim/view';
 
 /** Men still fit to fight, by regiment name. */
@@ -8,16 +9,16 @@ export type Survivors = Record<string, number>;
 /** Counts who is left of the regiments that fight on in the next battle (Scenario.carryTo). */
 export function survivors(w: WorldView): Survivors {
   const out: Survivors = {};
-  for (const r of w.regiments) if (w.scenario.carryTo?.regiments.includes(r.def.name)) {
+  for (const r of w.regiments) if (w.scenario.carryTo?.regiments.includes(r.def.key ?? r.def.name)) {
     const t = tally(r, w.state);
-    out[r.def.name] = t.menAlive + t.left;
+    out[r.def.key ?? r.def.name] = t.menAlive + t.left;
   }
   return out;
 }
 
 export const listMen = (s: Survivors) => {
-  const l = Object.entries(s).map(([name, men]) => `${men.toLocaleString()} ${name}`);
-  return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? '';
+  const l = Object.entries(s).map(([name, men]) => `${men.toLocaleString()} ${tr(name)}`);
+  return l.length > 1 ? tr('{0} and {1}', l.slice(0, -1).join(', '), l[l.length - 1]) : l[0] ?? '';
 };
 
 /**

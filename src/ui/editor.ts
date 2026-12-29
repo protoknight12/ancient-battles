@@ -3,15 +3,17 @@
  * music. It edits a BattleDoc (scenarios/custom.ts) and asks main.ts to redraw it. Every change is saved at once.
  */
 import type { Camera, Renderer } from '../gpu/renderer';
-import type { Scenario } from '../sim/types';
+import { GROUND, WEATHERS, type Order, type Scenario } from '../sim/types';
 import { UNIT_TYPES } from '../sim/unitTypes';
 import { Terrain } from '../sim/terrain';
+import { tr } from '../i18n';
 import { fbm } from '../scenarios/noise';
 import { parseYouTube } from '../audio/music';
 import {
-  CELL, FLAGS, FORMATIONS, ORDERS_OFFERED, SIZES, SPEEDS, WORK_KINDS, circles, decode, encode, grid, isGun, newDoc, newId, playProblem, toScenario,
+  CELL, FLAGS, FORMATIONS, ORDERS_OFFERED, SIZES, SPEEDS, WORK_KINDS, circles, decode, encode, fromScenario, grid, isGun, newDoc, newId, playProblem, toScenario,
   type BattleDoc,
 } from '../scenarios/custom';
+import { SCENARIOS } from '../scenarios';
 import { codes, saveCode, removeCode } from './store';
 import { flagDesigner } from './flagEditor';
 import { CATALOG, ERAS, countLabel, kindOf, stats, type Era } from '../scenarios/unitCatalog';
@@ -28,10 +30,11 @@ export interface EditorHost {
   listChanged(doc: BattleDoc | null, removed?: string): void;
 }
 
-type Tab = 'Map' | 'Terrain' | 'Factions' | 'Units' | 'Build' | 'Regions';
-type Tool = (typeof WORK_KINDS)[number] | 'fort' | 'erase';
+type Tab = 'Map' | 'Terrain' | 'Factions' | 'Units' | 'Build' | 'Regions' | 'Story';
+const TABS: Tab[] = ['Map', 'Terrain', 'Factions', 'Units', 'Build', 'Regions', 'Story'];
+type Tool = (typeof WORK_KINDS)[number] | 'fort' | 'house' | 'erase';
 const TOOLS: [Tool, string][] = [['wall', 'Stone wall'], ['palisade', 'Palisade'], ['gate', 'Gate'], ['sandbags', 'Sandbags'],
-  ['trench', 'Trench'], ['wire', 'Barbed wire'], ['fort', 'Fort'], ['erase', 'Erase']];
+  ['trench', 'Trench'], ['wire', 'Barbed wire'], ['fort', 'Fort'], ['house', 'House'], ['erase', 'Erase']];
 const TOOL_COLOURS: Record<(typeof WORK_KINDS)[number], string> = {
   wall: '#e8e2d0', palisade: '#b98345', gate: '#ffd24a', sandbags: '#d8c48c', trench: '#5b4630', wire: '#9aa0a8',
 };
@@ -39,11 +42,20 @@ const TOOL_COLOURS: Record<(typeof WORK_KINDS)[number], string> = {
 const MOVE_HINT = matchMedia('(pointer: coarse)').matches ? 'Two fingers move and zoom the map.' : 'To move the map, hold the right mouse button and drag, or press W A S D. The wheel zooms.';
 /** A gate is one piece of wall this long (metres). */
 const GATE = 16;
-type Brush = 'raise' | 'lower' | 'paint' | 'smooth' | 'move';
+type Brush = 'raise' | 'lower' | 'paint' | 'smooth' | 'river' | 'move' | keyof typeof GROUND;
+const isGround = (b: Brush): b is keyof typeof GROUND => b in GROUND;
+/** What each order means, in the words of the creator. */
+const ORDER_NAMES: Record<Order, string> = {
+  advance: 'advance and fight', charge: 'charge', hold: 'hold this place', defend: 'defend (hold in close order)', skirmish: 'skirmish (throw and fall back)',
+  shoot: 'stand and shoot', withdraw: 'fall back', surrender: 'surrender',
+};
+const WEATHER_NAMES: Record<(typeof WEATHERS)[number], string> = { rain: 'Rain', fog: 'Fog', snow: 'Snow', night: 'Night', sandstorm: 'Sandstorm' };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(tag), props);
-  e.append(...kids);
+  const p = { ...props } as Record<string, unknown>;
+  for (const k of ['textContent', 'title', 'placeholder']) if (typeof p[k] === 'string') p[k] = tr(p[k] as string);
+  const e = Object.assign(document.createElement(tag), p);
+  e.append(...kids.map((c) => (typeof c === 'string' ? tr(c) : c)));
   return e;
 };
 /** The unit's drawing; men are small in theirs, so they are shown closer. */
@@ -67,6 +79,19 @@ const input = (type: string, value: string | number, onChange: (v: string) => vo
   return i;
 };
 
+const check = (label: string, value: boolean, set: (on: boolean) => void) => {
+  const i = el('input', { type: 'checkbox', checked: value });
+  i.onchange = () => set(i.checked);
+  return el('label', { className: 'ed-check' }, i, label);
+};
+/** The choices, with the battle's own value among them. */
+const withValue = (list: number[], v: number) => (list.includes(v) ? list : [...list, v].sort((a, b) => a - b));
+const orderOptions = (now: Order) => [...new Set([...ORDERS_OFFERED, now])].map((o) => [o, ORDER_NAMES[o]] as [Order, string]);
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+/** 'russia-1877' -> 'Russia 1877', in the player's language. */
+const flagName = (id: string) => tr(id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '));
+
 export class Editor {
   active = false;
   doc!: BattleDoc;
@@ -83,7 +108,11 @@ export class Editor {
   /** Faction whose flag is being designed, or -1. */
   private flagOf = -1;
   private region = 0;
+  private houseTurn = 0;
   private adding = false;
+  /** The next tap on the map sets this place. */
+  private aim: { set: (x: number, y: number) => void; hint: string } | null = null;
+  private copyOf = SCENARIOS[0].id;
   /** The unit picker is open. */
   private picking = false;
   private pickEra: Era | '' = '';
@@ -111,6 +140,7 @@ export class Editor {
     this.selReg = this.selProv = this.flagOf = -1;
     this.faction = this.region = 0;
     this.adding = this.picking = false;
+    this.aim = null;
     this.say('');
     this.root.classList.remove('hidden');
     this.build();
@@ -123,7 +153,7 @@ export class Editor {
     this.root.classList.add('hidden');
   }
 
-  say(text: string) { this.msg.textContent = text; }
+  say(text: string) { this.msg.textContent = tr(text); }
 
   private redraw(fit = false) {
     // One at a time: loading the renderer is asynchronous.
@@ -175,7 +205,8 @@ export class Editor {
   /** Returns true if the editor uses this gesture (otherwise it pans the map). */
   down(x: number, y: number): boolean {
     this.drag = null;
-    if (this.tab === 'Terrain') { if (this.brush !== 'move') this.drag = { kind: 'paint', moved: false, x, y }; } else if (this.tab === 'Build' && this.tool !== 'fort' && this.tool !== 'erase') this.drag = { kind: 'line', moved: false, ...this.onMap(x, y) };
+    if (this.aim) return false;
+    if (this.tab === 'Terrain') { if (this.brush !== 'move') this.drag = { kind: 'paint', moved: false, x, y }; } else if (this.tab === 'Build' && this.tool !== 'fort' && this.tool !== 'house' && this.tool !== 'erase') this.drag = { kind: 'line', moved: false, ...this.onMap(x, y) };
     else if (this.tab === 'Units' && !this.adding) {
       const r = this.regimentAt(x, y);
       if (r >= 0) { this.picking = false; this.selReg = r; this.faction = this.doc.regiments[r].faction; this.drag = { kind: 'reg', moved: false, x, y }; this.build(); }
@@ -196,13 +227,13 @@ export class Editor {
       d.x2 = p.x; d.y2 = p.y;
     } else if (d.kind === 'paint') {
       // Dab at even intervals along the stroke, however far apart the pointer events are.
-      const gap = this.radius / 3, len = Math.hypot(x - d.x, y - d.y);
+      const gap = this.reach() / 3, len = Math.hypot(x - d.x, y - d.y);
       for (let t = gap; t <= len; t += gap) this.dab(d.x + ((x - d.x) * t) / len, d.y + ((y - d.y) * t) / len);
       const done = len - (len % gap);
       if (done) { d.x += ((x - d.x) * done) / len; d.y += ((y - d.y) * done) / len; }
     } else {
       const item = d.kind === 'reg' ? this.doc.regiments[this.selReg] : this.doc.provinces[this.selProv];
-      const g = grid(this.doc.size);
+      const g = grid(this.doc);
       item.x = Math.round(Math.min(g.width, Math.max(0, x)));
       item.y = Math.round(Math.min(g.height, Math.max(0, y)));
     }
@@ -218,16 +249,19 @@ export class Editor {
         else if (this.tool === 'gate') this.addLine(d.x - GATE / 2, d.y, { x: d.x + GATE / 2, y: d.y });
       } else if (d.kind === 'paint') {
         this.dab(x, y);
-        this.doc.h = Int16Array.from(this.sc.terrain.elevation, (v) => Math.round(v * 10));
+        if (isGround(this.brush)) { const g = this.sc.terrain.ground!; this.doc.ground = g.some((v) => v) ? g.slice() : undefined; }
+        else this.doc.h = Int16Array.from(this.sc.terrain.elevation, (v) => Math.round(v * 10));
         this.commit(false);
         void this.queue.then(() => this.warnStranded());
       } else if (d.moved) { this.commit(); if (d.kind === 'reg') this.warnStranded(); }
       return;
     }
     if (!tap || used) return;
-    const g = grid(this.doc.size);
+    const g = grid(this.doc);
     if (x < 0 || y < 0 || x > g.width || y > g.height) return;
+    if (this.aim) { const { set } = this.aim; this.aim = null; set(Math.round(x), Math.round(y)); this.commit(); return; }
     if (this.tab === 'Build') {
+      if (this.tool === 'house') { (this.doc.houses ??= []).push({ kind: 'house', x: Math.round(x), y: Math.round(y), w: 14, h: 10, rot: this.houseTurn }); this.commit(); return; }
       if (this.tool === 'fort') this.addFort(Math.round(x), Math.round(y));
       else if (this.tool === 'erase') this.erase(x, y);
     } else if (this.tab === 'Units') {
@@ -248,8 +282,15 @@ export class Editor {
     void this.redraw();
   }
 
+  /** How far from the pointer the brush works: roads and bridges are always narrow. */
+  private reach() {
+    const t = this.sc.terrain, cell = t.width / (t.cols - 1);
+    return this.brush === 'road' || this.brush === 'bridge' ? cell * 0.8 : Math.max(this.radius, cell * 1.5);
+  }
+
   private dab(x: number, y: number) {
-    const t = this.sc.terrain, e = t.elevation, R = this.radius;
+    const t = this.sc.terrain, e = t.elevation, R = this.reach();
+    if (isGround(this.brush)) t.ground ??= new Uint8Array(t.cols * t.rows);
     const cw = t.width / (t.cols - 1), ch = t.height / (t.rows - 1);
     const before = this.brush === 'smooth' ? e.slice() : e;
     for (let r = Math.max(0, Math.floor((y - R) / ch)); r <= Math.min(t.rows - 1, Math.ceil((y + R) / ch)); r++) {
@@ -257,9 +298,11 @@ export class Editor {
         const f = 1 - Math.hypot(c * cw - x, r * ch - y) / R;
         if (f <= 0) continue;
         const i = r * t.cols + c;
+        if (isGround(this.brush)) { t.ground![i] = GROUND[this.brush]; continue; }
         let v = e[i];
         if (this.brush === 'raise') v += this.strength * f * 0.5;
         else if (this.brush === 'lower') v -= this.strength * f * 0.5;
+        else if (this.brush === 'river') v = Math.min(v, f > 0.45 ? -3 : -0.5 + (0.45 - f) * 8);
         else if (this.brush === 'paint') v += (this.level - v) * Math.min(1, f * 2);
         else {
           let sum = 0, n = 0;
@@ -269,15 +312,16 @@ export class Editor {
           }
           v += (sum / n - v) * f;
         }
-        e[i] = Math.min(1000, Math.max(-30, v));
+        e[i] = Math.min(3000, Math.max(-100, v));
       }
     }
-    this.host.renderer.updateHeights();
+    if (isGround(this.brush)) this.host.renderer.updateGround();
+    else this.host.renderer.updateHeights();
   }
 
   /** A point snapped to the nearest end of an existing line (so walls join up), kept on the map. */
   private onMap(x: number, y: number) {
-    const g = grid(this.doc.size), near = 14 / this.host.cam.zoom;
+    const g = grid(this.doc), near = 14 / this.host.cam.zoom;
     for (const w of this.doc.works ?? []) {
       for (const [ex, ey] of [[w.x1, w.y1], [w.x2, w.y2]]) if (Math.hypot(ex - x, ey - y) < near) return { x: ex, y: ey };
     }
@@ -286,20 +330,20 @@ export class Editor {
 
   private addLine(x1: number, y1: number, to: { x: number; y: number }) {
     const kind = this.tool;
-    if (kind === 'fort' || kind === 'erase') return;
+    if (kind === 'fort' || kind === 'house' || kind === 'erase') return;
     let x2 = to.x, y2 = to.y;
     const len = Math.hypot(x2 - x1, y2 - y1);
     if (len < 2) return;
     // A gate is always the same width: the drag only sets which way it runs.
     if (kind === 'gate') { x2 = x1 + ((x2 - x1) / len) * GATE; y2 = y1 + ((y2 - y1) / len) * GATE; }
-    const g = grid(this.doc.size), cx = (v: number) => Math.round(Math.min(g.width, Math.max(0, v))), cy = (v: number) => Math.round(Math.min(g.height, Math.max(0, v)));
+    const g = grid(this.doc), cx = (v: number) => Math.round(Math.min(g.width, Math.max(0, v))), cy = (v: number) => Math.round(Math.min(g.height, Math.max(0, v)));
     (this.doc.works ??= []).push({ kind, x1: cx(x1), y1: cy(y1), x2: cx(x2), y2: cy(y2) });
     this.commit();
   }
 
   /** A square fort: four sides with a gate in one of them, and towers manned by the chosen faction. */
   private addFort(x: number, y: number) {
-    const { size, material, gate, towers } = this.fort, h = size / 2, g = grid(this.doc.size);
+    const { size, material, gate, towers } = this.fort, h = size / 2, g = grid(this.doc);
     if (x - h < 0 || y - h < 0 || x + h > g.width || y + h > g.height) { this.say('The fort would stick out over the edge of the map.'); return; }
     const works = (this.doc.works ??= []);
     // Sides in order east, south, west, north.
@@ -333,14 +377,17 @@ export class Editor {
       const t = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / (dx * dx + dy * dy || 1)));
       if (Math.hypot(x - w.x1 - dx * t, y - w.y1 - dy * t) < reach) { works.splice(i, 1); this.commit(); return; }
     }
+    const houses = this.doc.houses ?? [], k = houses.findIndex((b) => Math.hypot(b.x - x, b.y - y) < Math.max(b.w, b.h) / 2 + reach / 2);
+    if (k >= 0) { houses.splice(k, 1); this.commit(); }
   }
 
   private buildPane(): Node[] {
     const d = this.doc, f = this.fort, tool = this.tool;
     const hint = tool === 'fort' ? 'Tap the map to drop a fort.'
-      : tool === 'erase' ? 'Tap a wall, trench or wire to remove it.'
+      : tool === 'erase' ? 'Tap a wall, trench, wire or house to remove it.'
+        : tool === 'house' ? 'Tap the map to put a house there. Nobody can walk through it.'
         : tool === 'gate' ? 'Tap for a gate, or drag to set which way it runs. Start at the end of a wall to join them.'
-          : 'Drag on the map to draw. Start at the end of another line to join them. ' + MOVE_HINT;
+          : tr('Drag on the map to draw. Start at the end of another line to join them.') + ' ' + tr(MOVE_HINT);
     const out: Node[] = [
       el('div', { className: 'ed-row' }, ...TOOLS.map(([t, text]) => button(text, () => { this.tool = t; this.say(''); this.build(); }, t === tool ? 'on' : ''))),
       el('div', { className: 'ed-hint', textContent: hint }),
@@ -353,6 +400,7 @@ export class Editor {
         field('Corner towers', select<number>([[1, 'Yes'], [0, 'No']], f.towers ? 1 : 0, (v) => { f.towers = !!v; })),
         field('Garrison faction', select(d.factions.map((v, i) => [i, v.name] as [number, string]), this.faction, (v) => { this.faction = v; })));
     }
+    if (tool === 'house') out.push(field('Turned', select<number>([[0, '0°'], [Math.PI / 4, '45°'], [Math.PI / 2, '90°'], [-Math.PI / 4, '135°']], this.houseTurn, (v) => { this.houseTurn = v; })));
     out.push(el('div', { className: 'ed-hint', textContent: 'Bunkers, machine-gun nests, trebuchets and other machines are in the Units tab.' }));
     return out;
   }
@@ -401,9 +449,9 @@ export class Editor {
     const lost = this.stranded();
     if (!lost.length) return;
     const n = lost.length;
-    this.msg.replaceChildren(`${n === 1 ? 'One regiment now stands' : n + ' regiments now stand'} in deep water, on dry land for a ship, or on a cliff. `,
-      button(`Move ${n === 1 ? 'it' : 'them'} to good ground`, () => {
-        const g = grid(this.doc.size);
+    this.msg.replaceChildren((n === 1 ? tr('One regiment now stands in deep water, on dry land for a ship, or on a cliff.') : tr('{0} regiments now stand in deep water, on dry land for a ship, or on a cliff.', n)) + ' ',
+      button(n === 1 ? 'Move it to good ground' : 'Move them to good ground', () => {
+        const g = grid(this.doc);
         let failed = 0;
         for (const r of this.stranded()) {
           let best: { x: number; y: number } | null = null;
@@ -440,7 +488,7 @@ export class Editor {
   /** Selection and seed marks, drawn on the labels canvas in device pixels. */
   overlay(ctx: CanvasRenderingContext2D) {
     if (!this.active) return;
-    const { cam } = this.host, cv = ctx.canvas, g = grid(this.doc.size);
+    const { cam } = this.host, cv = ctx.canvas, g = grid(this.doc);
     const sx = (x: number) => (x - cam.x) * cam.zoom + cv.width / 2, sy = (y: number) => (y - cam.y) * cam.zoom + cv.height / 2;
     const dpr = cv.width / (cv.clientWidth || cv.width);
     ctx.save();
@@ -457,6 +505,31 @@ export class Editor {
         ring(r.x, r.y, (i === this.selReg ? 14 : 8) * dpr, i === this.selReg ? '#fff' : this.doc.factions[r.faction].color);
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke();
       });
+      // Where the chosen regiment is ordered to go.
+      const sel = this.doc.regiments[this.selReg];
+      if (sel) {
+        ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.setLineDash([8 * dpr, 6 * dpr]);
+        ctx.font = `600 ${12 * dpr}px system-ui`;
+        let from = { x: sel.x, y: sel.y };
+        const stops = [...(sel.to ? [{ ...sel.to, at: sel.delay }] : []), ...(sel.orders ?? []).map((o) => {
+          const t = o.target !== undefined ? this.doc.regiments[o.target] : undefined;
+          return t ? { x: t.x, y: t.y, at: o.at } : { x: o.x, y: o.y, at: o.at };
+        })];
+        for (const p of stops) {
+          if (p.x === undefined || p.y === undefined) continue;
+          ctx.beginPath(); ctx.moveTo(sx(from.x), sy(from.y)); ctx.lineTo(sx(p.x), sy(p.y)); ctx.stroke();
+          ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), 5 * dpr, 0, Math.PI * 2); ctx.fill();
+          ctx.fillText(clock(p.at), sx(p.x) + 8 * dpr, sy(p.y) - 8 * dpr);
+          from = { x: p.x, y: p.y };
+        }
+        ctx.setLineDash([]);
+      }
+    } else if (this.tab === 'Story') {
+      for (const q of this.doc.goals ?? []) {
+        ring(q.x, q.y, q.r * cam.zoom, '#ffd24a');
+        ctx.font = `600 ${13 * dpr}px system-ui`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd24a';
+        ctx.fillText(q.name, sx(q.x), sy(q.y));
+      }
     } else if (this.tab === 'Build') {
       const line = (x1: number, y1: number, x2: number, y2: number, color: string) => {
         ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(sx(x1), sy(y1)); ctx.lineTo(sx(x2), sy(y2)); ctx.stroke();
@@ -484,8 +557,8 @@ export class Editor {
 
   private build() {
     const scroll = this.body.scrollTop;
-    const tabs = (['Map', 'Terrain', 'Factions', 'Units', 'Build', 'Regions'] as Tab[]).map((t) =>
-      button(t, () => { this.tab = t; this.flagOf = -1; this.adding = this.picking = false; this.collapsed = false; this.say(''); this.build(); }, t === this.tab ? 'on' : ''));
+    const tabs = TABS.map((t) =>
+      button(t, () => { this.tab = t; this.flagOf = -1; this.aim = null; this.adding = this.picking = false; this.collapsed = false; this.say(''); this.build(); }, t === this.tab ? 'on' : ''));
     const bar = el('div', { className: 'ed-row' },
       button('▶ Play', () => this.play(), 'ed-play'),
       button('↶ Undo', () => this.undo()),
@@ -495,9 +568,9 @@ export class Editor {
       button('✕', () => this.host.close()));
     const panes: Record<Tab, () => Node[]> = {
       Map: () => this.mapPane(), Terrain: () => this.terrainPane(), Factions: () => this.factionPane(),
-      Units: () => this.unitPane(), Build: () => this.buildPane(), Regions: () => this.regionPane(),
+      Units: () => this.unitPane(), Build: () => this.buildPane(), Regions: () => this.regionPane(), Story: () => this.storyPane(),
     };
-    this.body.replaceChildren(...panes[this.tab]());
+    this.body.replaceChildren(...(this.aim ? [el('div', { className: 'ed-hint', textContent: this.aim.hint }), button('Cancel', () => { this.aim = null; this.build(); })] : panes[this.tab]()));
     this.body.classList.toggle('hidden', this.collapsed);
     this.root.replaceChildren(bar, el('div', { className: 'ed-row ed-tabs' }, ...tabs), this.msg, this.body);
     this.body.scrollTop = scroll;
@@ -514,11 +587,11 @@ export class Editor {
     const url = `${location.origin}${location.pathname}#b=${await encode(this.doc)}`;
     try {
       await navigator.clipboard.writeText(url);
-      this.say(`Link copied (${Math.ceil(url.length / 1000)}k characters). If a chat app cuts it off, send the downloaded file instead.`);
+      this.say(tr('Link copied ({0}k characters). If a chat app cuts it off, send the downloaded file instead.', Math.ceil(url.length / 1000)));
     } catch {
       // No clipboard access: show the link to copy by hand.
       const box = el('input', { type: 'text', readOnly: true, value: url });
-      this.msg.replaceChildren('Copy this link: ', box);
+      this.msg.replaceChildren(tr('Copy this link:') + ' ', box);
       box.select();
     }
   }
@@ -548,20 +621,30 @@ export class Editor {
         if (v.trim() && !parseYouTube(v)) { this.say('That is not a YouTube link.'); return; }
         d.youtube = v.trim(); this.say(''); this.commit(false);
       })),
-      field('Map size', select(SIZES.map((s, i) => [i, s.name] as [number, string]), d.size, (v) => this.resizeMap(v))),
-      field('Men per circle', select([1, 2, 5, 10, 20].map((n) => [n, String(n)] as [number, string]), d.per, (v) => { d.per = v; this.commit(); })),
-      field('March speed', select(SPEEDS.map((n) => [n, n + '×'] as [number, string]), d.speed, (v) => { d.speed = v; this.commit(); })),
+      d.map ? el('div', { className: 'ed-hint', textContent: tr('This is a copy of a real battle, so its map keeps its size.') })
+        : field('Map size', select(SIZES.map((s, i) => [i, s.name] as [number, string]), d.size, (v) => this.resizeMap(v))),
+      field('Men per circle', select(withValue([1, 2, 5, 10, 20], d.per).map((n) => [n, String(n)] as [number, string]), d.per, (v) => {
+        // The copied regiments that were drawn at the old number follow along.
+        for (const r of d.regiments) if (r.extra?.per === d.per && !isGun(r.unitType)) r.extra.per = v;
+        d.per = v; this.commit();
+      })),
+      field('March speed', select(withValue([...SPEEDS], d.speed).map((n) => [n, n + '×'] as [number, string]), d.speed, (v) => { d.speed = v; this.commit(); })),
       el('div', { className: 'ed-row' },
         button('New battle', () => void this.open(newDoc())),
         button('Copy this one', () => { d.id = newId(); d.title = (d.title + ' (copy)').slice(0, 80); this.commit(); }),
         button('Download', () => void this.download()),
         button('Open file', () => file.click()),
         button('Delete', () => {
-          if (!window.confirm(`Delete "${d.title}" from this browser? This cannot be undone.`)) return;
+          if (!window.confirm(tr('Delete "{0}" from this browser? This cannot be undone.', d.title))) return;
           removeCode(d.id);
           this.host.listChanged(null, d.id);
           void this.open(newDoc());
         })),
+      el('div', { className: 'ed-head', textContent: 'Start from a real battle' }),
+      el('div', { className: 'ed-hint', textContent: 'You get a copy with the real ground, armies and orders. Change what you like and see what would have happened. Your other battles stay as they are.' }),
+      el('div', { className: 'ed-row' },
+        select(SCENARIOS.map((s) => [s.id, s.title] as [string, string]), this.copyOf, (v) => { this.copyOf = v; }),
+        button('Copy it', () => void this.copyReal())),
       ...(others.length ? [el('div', { className: 'ed-head', textContent: 'My other battles' }), ...others.map((id) => {
         const b = button('…', () => void decode(codes()[id]).then((doc) => this.open(doc)));
         void decode(codes()[id]).then((doc) => { b.textContent = doc.title; }).catch(() => { b.textContent = id + ' (damaged)'; });
@@ -569,6 +652,16 @@ export class Editor {
       })] : []),
       file,
     ];
+  }
+
+  private async copyReal() {
+    this.say('Copying…');
+    try {
+      const doc = fromScenario(await SCENARIOS.find((s) => s.id === this.copyOf)!.make());
+      await this.open(doc);
+      await this.save();
+      this.say('This is your copy. Press Play to watch it, or change it first.');
+    } catch (err) { console.error(err); this.say('That battle could not be copied.'); }
   }
 
   private async download() {
@@ -582,7 +675,7 @@ export class Editor {
 
   /** Stretch the terrain and everything on it to the new size. */
   private resizeMap(size: number) {
-    const d = this.doc, a = grid(d.size), b = grid(size);
+    const d = this.doc, a = grid(d), b = grid({ size });
     const h = new Int16Array(b.cols * b.rows);
     for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
       h[r * b.cols + c] = d.h[Math.round((r / (b.rows - 1)) * (a.rows - 1)) * a.cols + Math.round((c / (b.cols - 1)) * (a.cols - 1))];
@@ -592,6 +685,14 @@ export class Editor {
       w.y1 = Math.round((w.y1 * b.height) / a.height); w.y2 = Math.round((w.y2 * b.height) / a.height);
     }
     for (const p of [...d.regiments, ...d.provinces]) { p.x = Math.round((p.x * b.width) / a.width); p.y = Math.round((p.y * b.height) / a.height); }
+    const kx = b.width / a.width, ky = b.height / a.height;
+    const move = (p: { x?: number; y?: number } | undefined) => { if (p?.x !== undefined && p.y !== undefined) { p.x = Math.round(p.x * kx); p.y = Math.round(p.y * ky); } };
+    for (const r of d.regiments) { move(r.to); r.orders?.forEach(move); }
+    d.houses?.forEach(move); d.goals?.forEach(move);
+    if (d.ground) {
+      const old = d.ground, g = d.ground = new Uint8Array(b.cols * b.rows);
+      for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) g[r * b.cols + c] = old[Math.round((r / (b.rows - 1)) * (a.rows - 1)) * a.cols + Math.round((c / (b.cols - 1)) * (a.cols - 1))];
+    }
     d.size = size;
     d.h = h;
     this.commit();
@@ -603,28 +704,41 @@ export class Editor {
       const out = el('b', { textContent: value + unit });
       const i = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
       i.oninput = () => { set(+i.value); out.textContent = i.value + unit; };
-      return el('label', {}, el('span', {}, label + ' ', out), i);
+      return el('label', {}, el('span', {}, tr(label) + ' ', out), i);
     };
-    const names: [Brush, string][] = [['raise', 'Raise'], ['lower', 'Lower'], ['paint', 'Set height'], ['smooth', 'Smooth'], ['move', '✋ Move map']];
+    const names: [Brush, string][] = [['raise', 'Raise'], ['lower', 'Lower'], ['paint', 'Set height'], ['smooth', 'Smooth'], ['river', 'River'], ['move', '✋ Move map']];
+    const covers: [Brush, string][] = [['forest', 'Forest'], ['road', 'Road'], ['bridge', 'Bridge'], ['marsh', 'Marsh'], ['open', 'Clear']];
+    const pick = ([b, text]: [Brush, string]) => button(text, () => { this.brush = b; this.build(); }, b === this.brush ? 'on' : '');
+    const effect: Partial<Record<Brush, string>> = {
+      river: 'Digs a river. To make a ford, set the height to -0.5 m across it.',
+      forest: 'Forest slows men a little and horses and vehicles a lot, and half the shots are stopped by the trees.',
+      road: 'Everyone moves faster on a road.', bridge: 'Men can cross water on a bridge.', marsh: 'Marsh slows everyone down, horses and vehicles most of all.',
+      open: 'Takes forest, roads, bridges and marsh away again.',
+    };
+    const d = this.doc, simple = this.brush === 'move' || this.brush === 'road' || this.brush === 'bridge';
     return [
-      el('div', { className: 'ed-hint', textContent: this.brush === 'move' ? 'Drag to move the map. ' + MOVE_HINT : 'Drag on the map to sculpt. Below 0 m is water; very steep ground can\'t be climbed. ' + MOVE_HINT }),
-      el('div', { className: 'ed-row' }, ...names.map(([b, text]) => button(text, () => { this.brush = b; this.build(); }, b === this.brush ? 'on' : ''))),
-      ...(this.brush === 'move' ? [] : [slider('Brush size', this.radius, CELL * 2, 500, CELL, ' m', (v) => { this.radius = v; })]),
+      el('div', { className: 'ed-hint', textContent: this.brush === 'move' ? tr('Drag to move the map.') + ' ' + tr(MOVE_HINT) : tr('Drag on the map to shape or paint it. Below 0 m is water; very steep ground can\'t be climbed.') + ' ' + tr(MOVE_HINT) }),
+      el('div', { className: 'ed-row' }, ...names.map(pick)),
+      el('div', { className: 'ed-head', textContent: 'On the ground' }),
+      el('div', { className: 'ed-row' }, ...covers.map(pick)),
+      ...(effect[this.brush] ? [el('div', { className: 'ed-hint', textContent: effect[this.brush] })] : []),
+      ...(simple ? [] : [slider('Brush size', this.radius, CELL * 2, 500, CELL, ' m', (v) => { this.radius = v; })]),
       ...(this.brush === 'paint' ? [slider('Height', this.level, -10, 200, 1, ' m', (v) => { this.level = v; })]
-        : this.brush === 'smooth' || this.brush === 'move' ? [] : [slider('Strength', this.strength, 1, 20, 1, '', (v) => { this.strength = v; })]),
+        : this.brush !== 'raise' && this.brush !== 'lower' ? [] : [slider('Strength', this.strength, 1, 20, 1, '', (v) => { this.strength = v; })]),
       el('div', { className: 'ed-row' },
         button('Flatten all', () => this.fill(() => 5)),
         button('Random hills', () => {
           const seed = Math.floor(Math.random() * 1000);
           this.fill((x, y) => (fbm(x / 350, y / 350, 4, seed) - 0.4) * 90);
         })),
+      check('The water is frozen (it can be walked on)', !!d.frozen, (on) => { d.frozen = on || undefined; this.commit(false); }),
     ];
   }
 
   private fill(height: (x: number, y: number) => number) {
-    const g = grid(this.doc.size);
+    const g = grid(this.doc), cw = g.width / (g.cols - 1), ch = g.height / (g.rows - 1);
     this.doc.h = Int16Array.from({ length: g.cols * g.rows }, (_, i) =>
-      Math.round(Math.max(-30, height((i % g.cols) * CELL, Math.floor(i / g.cols) * CELL)) * 10));
+      Math.round(Math.max(-30, height((i % g.cols) * cw, Math.floor(i / g.cols) * ch)) * 10));
     this.say('');
     this.commit(false);
     void this.queue.then(() => this.warnStranded());
@@ -640,7 +754,7 @@ export class Editor {
       field('Name', input('text', f.name, (v) => { f.name = v; this.commit(false); }, { maxLength: 40 })),
       el('div', { className: 'ed-row' },
         input('color', f.color, (v) => { f.color = v; this.commit(false); }, { title: 'Colour' }),
-        ...(f.design ? [] : [select(FLAGS.map((n) => [n, n] as [string, string]), f.flag, (v) => { f.flag = v; this.commit(false); })]),
+        ...(f.design ? [] : [select(FLAGS.map((n) => [n, flagName(n)] as [string, string]), f.flag, (v) => { f.flag = v; this.commit(false); })]),
         button(f.design ? 'Edit flag' : 'Make flag', () => { this.flagOf = i; this.build(); }),
         select<0 | 1>([[0, 'First side'], [1, 'Second side']], f.side, (v) => { f.side = v; this.commit(false); }),
         ...(d.factions.length > 1 ? [button('✕', () => {
@@ -678,7 +792,7 @@ export class Editor {
         this.unitButton(this.unit.unitType),
         field(men(this.unit.unitType), input('number', this.unit.men, (v) => { this.unit.men = Math.round(Math.min(20000, Math.max(1, +v || 1))); }, { min: '1', max: '20000' })),
         button(this.adding ? 'Cancel' : '+ Place regiment', () => { this.adding = !this.adding; this.say(''); this.build(); }, this.adding ? 'on' : ''),
-        el('div', { className: 'ed-hint', textContent: `${d.regiments.length} regiments on the map.` }),
+        el('div', { className: 'ed-hint', textContent: tr('{0} regiments on the map.', d.regiments.length) }),
       ];
     }
     return [
@@ -688,24 +802,105 @@ export class Editor {
       field('Men in the front rank (circles)', number(sel.width, 1, 500, (n) => { sel.width = n; })),
       field('Facing (° , 0 = east, 90 = south)', number(sel.facing, -360, 360, (n) => { sel.facing = n; })),
       field('Formation', select(FORMATIONS.map((f) => [f, f] as [typeof f, string]), sel.formation, (v) => { sel.formation = v; this.commit(); })),
-      field('Order', select(ORDERS_OFFERED.map((o) => [o, o] as [typeof o, string]), sel.order, (v) => { sel.order = v; this.commit(); })),
+      field('Order', select(orderOptions(sel.order), sel.order, (v) => { sel.order = v; this.commit(); })),
+      this.placeRow('Marches to', sel.to, (p) => { sel.to = p; }),
       field('Wait before moving (seconds)', number(sel.delay, 0, 3600, (n) => { sel.delay = n; })),
+      field('Arrives after (seconds, 0 = there from the start)', number(sel.extra?.arrive ?? 0, 0, 3600, (n) => { sel.extra = { ...sel.extra, arrive: n || undefined }; })),
+      ...this.laterOrders(),
       field('Commander', input('text', sel.commander, (v) => { sel.commander = v; this.commit(false); }, { maxLength: 40, placeholder: 'none' })),
       field('Regiment name', input('text', sel.name, (v) => { sel.name = v; this.commit(false); }, { maxLength: 40, placeholder: UNIT_TYPES[sel.unitType].name })),
       el('div', { className: 'ed-row' },
         button('Done', () => { this.selReg = -1; this.build(); }),
         button('Duplicate', () => {
-          d.regiments.push({ ...sel, commander: '', y: Math.min(grid(d.size).height, sel.y + 30) });
+          d.regiments.push({ ...structuredClone(sel), commander: '', y: Math.min(grid(d).height, sel.y + 30) });
           this.selReg = d.regiments.length - 1;
           this.commit();
         }),
-        button('Remove', () => { d.regiments.splice(this.selReg, 1); this.selReg = -1; this.commit(); })),
+        button('Remove', () => {
+          const gone = this.selReg;
+          d.regiments.splice(gone, 1);
+          // Orders and followers name regiments by their place in the list.
+          for (const r of d.regiments) {
+            r.orders = r.orders?.filter((o) => o.target !== gone);
+            for (const o of r.orders ?? []) if (o.target !== undefined && o.target > gone) o.target--;
+            if (r.extra?.follow === gone) r.extra.follow = undefined;
+            else if (r.extra?.follow !== undefined && r.extra.follow > gone) r.extra.follow--;
+          }
+          this.selReg = -1; this.commit();
+        })),
+    ];
+  }
+
+  /** A place on the map that can be set, changed and taken away. */
+  private placeRow(label: string, at: { x: number; y: number } | undefined, set: (p: { x: number; y: number } | undefined) => void) {
+    return el('div', { className: 'ed-row' }, el('span', { textContent: label }),
+      button(at ? 'Change place' : 'Choose place', () => { this.aim = { hint: 'Tap the place on the map.', set: (x, y) => set({ x, y }) }; this.build(); }),
+      ...(at ? [button('✕', () => { set(undefined); this.commit(); })] : []));
+  }
+
+  /** The orders a regiment gets while the battle runs. */
+  private laterOrders(): Node[] {
+    const d = this.doc, sel = d.regiments[this.selReg], side = d.factions[sel.faction].side;
+    const foes = d.regiments.map((r, i) => [i, `${r.name || UNIT_TYPES[r.unitType].name} (${i + 1})`] as [number, string]).filter(([i]) => d.factions[d.regiments[i].faction].side !== side);
+    const list = sel.orders ?? [];
+    return [
+      el('div', { className: 'ed-head', textContent: 'Later orders' }),
+      ...list.map((o, k) => el('div', { className: 'ed-card' },
+        el('div', { className: 'ed-row' }, 'After', this.seconds(o.at, (n) => { o.at = n; list.sort((a, b) => a.at - b.at); }), 'seconds',
+          button('✕', () => { list.splice(k, 1); this.commit(); })),
+        select(orderOptions(o.order), o.order, (v) => { o.order = v; this.commit(); }),
+        this.placeRow('Marches to', o.x !== undefined && o.y !== undefined ? { x: o.x, y: o.y } : undefined, (p) => { o.x = p?.x; o.y = p?.y; }),
+        ...(foes.length ? [field('Goes for', select<number>([[-1, 'whoever is nearest'], ...foes], o.target ?? -1, (v) => { o.target = v < 0 ? undefined : v; this.commit(); }))] : []))),
+      ...(list.length < 40 ? [button('+ Add a later order', () => { (sel.orders ??= []).push({ at: (list[list.length - 1]?.at ?? 0) + 60, order: 'advance' }); this.commit(); })] : []),
+    ];
+  }
+
+  private seconds(value: number, set: (n: number) => void, max = 7200) {
+    return input('number', value, (v) => { set(Math.round(Math.min(max, Math.max(0, +v || 0)))); this.commit(); }, { min: '0', max: String(max), className: 'ed-num' });
+  }
+
+  /** Captions, how the battle is won, and the weather. */
+  private storyPane(): Node[] {
+    const d = this.doc, sides = [0, 1].map((s) => [s, d.factions.find((f) => f.side === s)?.name ?? `Side ${s + 1}`] as [number, string]);
+    const events = d.events ?? [], goals = d.goals ?? [], weather = d.weather ?? [];
+    const drop = <T>(list: T[], k: number) => button('✕', () => { list.splice(k, 1); this.commit(); });
+    return [
+      el('div', { className: 'ed-head', textContent: 'Captions' }),
+      ...events.map((e, k) => el('div', { className: 'ed-card' },
+        el('div', { className: 'ed-row' }, 'After', this.seconds(e.at, (n) => { e.at = n; events.sort((a, b) => a.at - b.at); }), 'seconds', drop(events, k)),
+        Object.assign(el('textarea', { rows: 2, maxLength: 400, value: e.text }), { onchange: (v: Event) => { e.text = (v.target as HTMLTextAreaElement).value; this.commit(false); } }))),
+      ...(events.length < 100 ? [button('+ Add a caption', () => { (d.events ??= []).push({ at: events.length ? events[events.length - 1].at + 30 : 5, text: '' }); this.commit(); })] : []),
+
+      el('div', { className: 'ed-head', textContent: 'How it is won' }),
+      el('div', { className: 'ed-hint', textContent: 'A side always wins when the other is beaten. You can add a time limit, and places to hold.' }),
+      check('Time limit', !!d.limit, (on) => { d.limit = on ? { seconds: 600, winner: 0 } : undefined; this.commit(); }),
+      ...(d.limit ? [
+        field('Ends after (seconds)', this.seconds(d.limit.seconds, (n) => { d.limit!.seconds = Math.max(10, n); })),
+        field('If nobody has won by then, the winner is', select(sides, d.limit.winner, (v) => { d.limit!.winner = v; this.commit(); })),
+      ] : []),
+      ...goals.map((q, k) => el('div', { className: 'ed-card' },
+        el('div', { className: 'ed-row' }, input('text', q.name, (v) => { q.name = v; this.commit(false); }, { maxLength: 60 }), drop(goals, k)),
+        field('Won by', select(sides, q.side, (v) => { q.side = v; this.commit(); })),
+        field('by holding it for (seconds)', this.seconds(q.seconds, (n) => { q.seconds = Math.max(1, n); })),
+        field('Size (metres from its middle)', this.seconds(q.r, (n) => { q.r = Math.max(10, n); }, 2000)),
+        button('Move it', () => { this.aim = { hint: 'Tap the middle of the place.', set: (x, y) => { q.x = x; q.y = y; } }; this.build(); }))),
+      ...(goals.length < 8 ? [button('+ Add a place to hold', () => {
+        this.aim = { hint: 'Tap the middle of the place that has to be held.', set: (x, y) => { (d.goals ??= []).push({ name: 'Hold the hill', side: 0, x, y, r: 60, seconds: 60 }); } };
+        this.build();
+      })] : []),
+
+      el('div', { className: 'ed-head', textContent: 'Weather and night' }),
+      el('div', { className: 'ed-hint', textContent: 'Fog, night, snow, rain and sand shorten how far men see and shoot. Snow, rain, sand and night also slow them down.' }),
+      ...weather.map((w, k) => el('div', { className: 'ed-row' },
+        select(WEATHERS.map((v) => [v, WEATHER_NAMES[v]] as [typeof v, string]), w.kind, (v) => { w.kind = v; this.commit(); }),
+        'from', this.seconds(w.from, (n) => { w.from = n; }), 'to', this.seconds(w.to, (n) => { w.to = n; }, 1e6), drop(weather, k))),
+      ...(weather.length < 40 ? [button('+ Add weather', () => { (d.weather ??= []).push({ kind: 'rain', from: 0, to: 3600 }); this.commit(); })] : []),
     ];
   }
 
   private unitButton(id: string) {
     const b = button('', () => { this.picking = true; this.build(); }, 'ed-unit');
-    b.title = 'Choose another unit';
+    b.title = tr('Choose another unit');
     b.append(unitPicture(id), el('span', { textContent: UNIT_TYPES[id].name }), el('i', { textContent: 'change' }));
     return b;
   }
@@ -715,12 +910,12 @@ export class Editor {
     const rows = el('div', { className: 'ed-units' });
     const fill = () => {
       const q = this.pickText.trim().toLowerCase();
-      const found = CATALOG.filter((u) => (!this.pickEra || u.era === this.pickEra) && (!q || `${u.name} ${u.kind} ${u.era}`.toLowerCase().includes(q)));
+      const found = CATALOG.filter((u) => (!this.pickEra || u.era === this.pickEra) && (!q || `${u.name} ${u.kind} ${u.era} ${tr(u.name)} ${tr(u.kind)}`.toLowerCase().includes(q)));
       let era = '';
       rows.replaceChildren(...found.flatMap((u) => {
         const b = button('', () => choose(u.id), 'ed-unit' + (u.id === current ? ' on' : ''));
         b.append(unitPicture(u.id), el('span', {}, el('b', { textContent: u.name }), el('small', { textContent: u.kind }),
-          el('small', { className: 'ed-stats' }, ...stats(u.unit).map(([k, v]) => el('span', {}, k + ' ', el('b', { textContent: '●'.repeat(v) + '○'.repeat(5 - v) }))))));
+          el('small', { className: 'ed-stats' }, ...stats(u.unit).map(([k, v]) => el('span', {}, tr(k) + ' ', el('b', { textContent: '●'.repeat(v) + '○'.repeat(5 - v) }))))));
         const head = u.era !== era ? [el('div', { className: 'ed-head', textContent: u.era })] : [];
         era = u.era;
         return [...head, b];
@@ -738,7 +933,7 @@ export class Editor {
 
   private regionPane(): Node[] {
     const d = this.doc, p = d.provinces[this.selProv];
-    const regions = d.regions.map((r, i) => [i, r.name + (r.water ? ' (water)' : '')] as [number, string]);
+    const regions = d.regions.map((r, i) => [i, r.name + (r.water ? ` (${tr('water')})` : '')] as [number, string]);
     const out: Node[] = [el('div', { className: 'ed-hint', textContent: this.adding
       ? 'Now tap the map in the middle of the new province.'
       : 'A province is the ground nearest to its point; its region name is written across the map. Drag a point to move it.' })];

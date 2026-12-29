@@ -299,6 +299,11 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
       ],
       sideNames: ['Bulgarians', 'Serbs'],
       ambience: 'wind',
+      // Only drawn: the numbers of this battle already include them.
+      weather: [
+        { kind: 'rain', from: 0, to: 95, look: true }, { kind: 'fog', from: 0, to: 60, look: true },
+        { kind: 'night', from: D2 - 84, to: D2 - 46, look: true }, { kind: 'night', from: D3 - 150, to: D3 - 112, look: true }, { kind: 'night', from: END - 25, to: END + 60, look: true },
+      ],
       timeLimit: { seconds: END, winner: 0, text: 'Night falls on 19 November. The Serbs retreat: Slivnitsa is a Bulgarian victory, and Sofia is saved.' },
       camera: { x: 6400, y: 3600, zoom: 0.16 },
       provinces: PROVINCES,

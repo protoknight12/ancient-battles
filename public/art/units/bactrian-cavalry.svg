@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- bactrian-cavalry: Bactrian or Saka armoured horseman of Bessus: scale armour for man and horse. 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<ellipse cx="-1.3" cy="0" rx="0.38" ry="0.13" fill="#5d4a30" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<ellipse cx="0" cy="0" rx="1.15" ry="0.5" fill="#a88b62" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<ellipse cx="1.2" cy="0" rx="0.55" ry="0.24" fill="#a88b62" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<ellipse cx="1.7" cy="0" rx="0.32" ry="0.19" fill="#a88b62" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="1.52" cy="-0.17" r="0.08" fill="#5d4a30" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="1.52" cy="0.17" r="0.08" fill="#5d4a30" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.7 0L1.42 0" fill="none" stroke="#2a1f17" stroke-width="0.31" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.7 0L1.42 0" fill="none" stroke="#5d4a30" stroke-width="0.09" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="0.02" cy="0" rx="1.05" ry="0.52" fill="#9ba0a6" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.7 -0.2Q-0.6 0 -0.7 0.2M-0.4 -0.34Q-0.28 0 -0.4 0.34M0.45 -0.34Q0.57 0 0.45 0.34M0.72 -0.22Q0.82 0 0.72 0.22" fill="none" stroke="#5c6168" stroke-width="0.06" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="-0.1" cy="0" rx="0.5" ry="0.46" fill="#ffffff" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="-0.1" cy="0" r="0.42" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.12" cy="0" r="0.28" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.12" cy="0" r="0.1" fill="#d6a046" stroke="#2a1f17" stroke-width="0.08" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.9 0.38L2.1 0.38" fill="none" stroke="#2a1f17" stroke-width="0.32" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.9 0.38L2.1 0.38" fill="none" stroke="#a8713f" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2.0500000000000003 0.38Q2.23 0.26 2.5 0.38Q2.23 0.5 2.0500000000000003 0.38Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.12" cy="0.38" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.42" cy="-0.22" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

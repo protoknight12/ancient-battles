@@ -1,4 +1,5 @@
 import type { Formation, FactionDef, Order, RegimentDef, Scenario, UnitType, Weapon } from './types';
+import { GROUND } from './types';
 import { MISSILES, penetrationChance, WOUND, type Missile } from './damage';
 import { UNIT_TYPES } from './unitTypes';
 import { Terrain } from './terrain';
@@ -74,6 +75,8 @@ export interface Regiment {
   waypoint: { x: number; y: number } | null;
   leave: boolean;
   forcedTarget: string | null;
+  /** How well they still fight: 1, or less when an order says that they are hemmed in (OrderChange.vigour). */
+  vigour: number;
   reachedWaypoint: boolean;
   /** A holding regiment joins the fight once enemies come close. */
   triggered: boolean;
@@ -137,7 +140,7 @@ const GRID_FORMS = new Set<Formation>(['line', 'phalanx', 'shieldwall', 'column'
 /** What a keyframe leaves out: what never changes during a battle, and what every step rebuilds. */
 const NOT_SAVED = new Set(['scenario', 'terrain', 'factions', 'typeList', 'regiments', 'fleet', 'homeDir', 'messages', 'side', 'faction', 'reg', 'type', 'radius', 'mass',
   'attackersNext', 'regPass', 'heavyLoad', 'evCount', 'evType', 'evX', 'evY', 'cellStart', 'cellItems', 'cellOf', 'cellKey', 'fill',
-  'gX', 'gY', 'gKey', 'gTag', 'gRad', 'gMass', 'coarse', 'coarseUsed', 'coarseN', 'announced', 'airOnly']);
+  'gX', 'gY', 'gKey', 'gTag', 'gRad', 'gMass', 'coarse', 'coarseUsed', 'coarseN', 'announced', 'airOnly', 'weatherPace', 'weatherKey', 'clearRange']);
 const REG_NOT_SAVED = new Set(['def', 'type', 'units']);
 interface WorldState { world: Record<string, unknown>; regs: Record<string, unknown>[]; fleet: Record<string, unknown> | null; ice: Uint8Array; works: Uint8Array; hp: number[]; announced: string[] }
 
@@ -311,7 +314,7 @@ export class World {
         mounted: type.mount !== 'none', units: [], initial: def.count, alive: def.count, morale: 1,
         routed: false, routedAt: 0, rallied: false, surrendered: false, arrived: !(def.arrive && def.arrive > 0),
         ax: def.x, ay: def.y, facing: def.facing, spacing, width: def.width, shift: 0, slots: new Float32Array(0),
-        order: def.order, orderIdx: 0, waypoint: def.waypoint ?? null, leave: false, forcedTarget: null,
+        order: def.order, orderIdx: 0, waypoint: def.waypoint ?? null, leave: false, forcedTarget: null, vigour: 1,
         reachedWaypoint: !def.waypoint, triggered: false, engaged: 0, target: null, cx: def.x, cy: def.y,
         path: [], pathFor: null, pathT: 0, cav: 'approach', cavT: 0, cavHome: null, leader: null,
         commanderUnit: -1, charging: false, relievedBy: null, committed: false,
@@ -743,6 +746,7 @@ export class World {
           r.ax = r.cx; r.ay = r.cy;
         }
         if (!r.routed && !r.surrendered) this.applyOrder(r, o.order, o.waypoint, o.target, o.leave, o.speed);
+        if (o.vigour !== undefined) r.vigour = o.vigour;
         if (o.panic && !r.routed && !r.surrendered) this.rout(r);
       }
 
@@ -1201,11 +1205,11 @@ export class World {
     const covers = (tx: number, ty: number) => ut.arc === undefined || Math.abs(wrapAngle(Math.atan2(ty - y, tx - x) - r.def.facing)) <= ut.arc;
     const inReach = (tx: number, ty: number) => { const d = Math.hypot(tx - x, ty - y); return d >= min && d <= rg.range && covers(tx, ty); };
     const shoot = (tx: number, ty: number) => {
-      const kind = ut.siege === 'boulder' ? PK.Boulder : ut.siege === 'bolt' ? PK.Bolt : ut.weapon === 'rifle' ? PK.Bullet : PK.Arrow;
+      const kind = ut.siege === 'boulder' ? PK.Boulder : ut.siege === 'bolt' ? PK.Bolt : ut.weapon === 'cannon' ? PK.Shell : ut.weapon === 'rifle' ? PK.Bullet : PK.Arrow;
       this.fire(i, tx, ty, rg.damage, rg.spread, rg.range, kind);
       this.ammo[i]--;
-      this.rcd[i] = rg.cooldown * (0.8 + this.rand() * 0.4);
-      this.facing[i] = Math.atan2(ty - y, tx - x);
+      this.rcd[i] = (rg.cooldown / Math.max(0.05, r.vigour)) * (0.8 + this.rand() * 0.4);
+      if (!ut.art) this.facing[i] = Math.atan2(ty - y, tx - x);
     };
     // The nearest enemy regiment we can bear on.
     let foe: Regiment | null = null, bd = Infinity;
@@ -1345,6 +1349,7 @@ export class World {
       const o = this.regiments[this.reg[target]].order;
       if (o !== 'advance' && o !== 'charge') chance *= kind === 'bullet' || kind === 'arrow' || kind === 'javelin' || kind === 'stone' ? 0.3 : 0.4;
     }
+    if (this.terrain.def.ground && this.terrain.groundAt(x, y) === GROUND.forest) chance *= 0.5;
     // Men close behind a wall are mostly hidden from anything coming over it.
     const works = this.terrain.works;
     if (works.any) {
@@ -1377,6 +1382,7 @@ export class World {
       this.wound(target, tt.hp * 0.34);
       return;
     }
+    if (tt.art) { this.emit(Ev.HitMetal, x, y); return; } // a warship shrugs off the odd field-gun shell
     // Share of the whole structure one heavy round takes with it.
     const share = kind === 'shell' ? clamp(power / 100, 0.15, 0.5) : kind === 'tank-shell' ? clamp(power / 300, 0.1, 0.6)
       : kind === 'air-gun' ? 0.05 : 0.34;
@@ -1480,7 +1486,7 @@ export class World {
     const off = wrapAngle(want - this.turret[i]);
     this.turret[i] += Math.max(-TURRET_RATE * DT, Math.min(TURRET_RATE * DT, off));
     if (t < 0 || t === this.tgt[i] || Math.abs(off) > 0.08 || this.rcd[i] > 0 || this.ammo[i] <= 0 || !started) return;
-    this.rcd[i] = rg.cooldown * (0.8 + this.rand() * 0.4);
+    this.rcd[i] = (rg.cooldown / Math.max(0.05, r.vigour)) * (0.8 + this.rand() * 0.4);
     this.aimAt[i] = -1;
     if (this.friendNear(this.x[t], this.y[t], r.side, Math.max(0.6, 4 * this.rangeK))) return;
     this.fire(i, this.x[t], this.y[t], rg.damage, rg.spread, rg.range, ut.id === 'mlrs' ? PK.Rocket : ut.id === 'm109' ? PK.Shell : PK.TankShell);
@@ -1623,6 +1629,7 @@ export class World {
     this.time += DT;
     if (this.winner !== null && this.time - this.wonAt > 120) { this.decayFlash(); this.updateProjectiles(); this.agePuffs(); return; }
     this.lull += DT;
+    this.applyWeather();
     this.buildGrid();
     this.updateRegiments();
     for (const r of this.regiments) { r.engaged = 0; r.threat.fill(0); }
@@ -1739,7 +1746,7 @@ export class World {
             if (this.cd[i] <= 0) {
               const sp = Math.hypot(this.vx[i], this.vy[i]);
               const charging = sp > ut.speed * 0.6 ? ut.chargeBonus : 1;
-              this.damage(e, ut.meleeDamage * (0.7 + this.rand() * 0.6) * charging, this.x[i], this.y[i], ut.weapon);
+              this.damage(e, ut.meleeDamage * r.vigour * (0.7 + this.rand() * 0.6) * charging, this.x[i], this.y[i], ut.weapon);
               this.cd[i] = ut.meleeCooldown * (0.8 + this.rand() * 0.4);
               if (charging > 1) { this.vx[i] *= 0.3; this.vy[i] *= 0.3; }
             }
@@ -1786,7 +1793,7 @@ export class World {
                 this.facing[i] = Math.atan2(this.y[pick] - this.y[i], this.x[pick] - this.x[i]);
                 break;
               }
-              this.rcd[i] = ut.ranged.cooldown * (0.8 + this.rand() * 0.4);
+              this.rcd[i] = (ut.ranged.cooldown / Math.max(0.05, r.vigour)) * (0.8 + this.rand() * 0.4);
             }
           }
           const [sx, sy] = this.slotPos(r, this.slot[i]);
@@ -1819,7 +1826,9 @@ export class World {
         const l = Math.hypot(dvx, dvy);
         const along = (gx * dvx + gy * dvy) / l;
         speed *= Math.max(0.35, Math.min(1.2, 1 - along * 1.6));
-        if (tr.onIce(this.x[i], this.y[i])) speed *= r.mounted ? 0.8 : 0.9;
+        if (tr.def.ground) speed *= tr.pace(this.x[i], this.y[i], ut.mount !== 'none' || ut.mass > 3);
+        speed *= this.weatherPace;
+        if (tr.def.ground && tr.groundAt(this.x[i], this.y[i]) === GROUND.bridge) { /* dry feet */ } else if (tr.onIce(this.x[i], this.y[i])) speed *= r.mounted ? 0.8 : 0.9;
         else if (tr.isWater(this.x[i], this.y[i])) speed *= 0.45;
         if (tr.inWire(this.x[i], this.y[i])) speed *= 0.4;
       }
@@ -1989,6 +1998,7 @@ export class World {
 
   private checkVictory() {
     if (this.winner !== null) return;
+    if (this.scenario.goals?.length) { this.checkGoals(); if (this.winner !== null) return; }
     const fighting = new Set<number>();
     for (const r of this.regiments) if (!fighting.has(r.side) && this.stands(r)) fighting.add(r.side);
     const tl = this.scenario.timeLimit;
@@ -2008,6 +2018,49 @@ export class World {
       return;
     }
     if (!tl && this.time >= this.quietCheck) this.watchForStalemate();
+  }
+
+  /** Seconds each goal has been held so far. */
+  goalHeld: number[] = [];
+  private goalCheck = 0;
+
+  /** A side wins by holding a place: enough men there, and three for every enemy near it. */
+  private checkGoals() {
+    if (this.time < this.goalCheck) return;
+    this.goalCheck = this.time + 0.5;
+    this.scenario.goals!.forEach((g, k) => {
+      let mine = 0, theirs = 0;
+      for (const r of this.regiments) {
+        if (!r.arrived || r.routed || r.surrendered || r.type.flies || Math.hypot(r.cx - g.x, r.cy - g.y) > g.r + 400) continue;
+        for (const u of r.units) if (this.state[u] === State.Active && Math.hypot(this.x[u] - g.x, this.y[u] - g.y) < g.r) { if (r.side === g.side) mine++; else theirs++; }
+      }
+      const held = this.goalHeld[k] ?? 0;
+      this.goalHeld[k] = mine >= 5 && mine >= theirs * 3 ? held + 0.5 : Math.max(0, held - 1);
+      if (this.goalHeld[k] >= g.seconds && this.winner === null) {
+        this.winner = g.side;
+        this.winText = `Goal reached: ${g.name}`;
+        this.wonAt = this.time;
+      }
+    });
+  }
+
+  /** Weather that slows men down and shortens how far they see and shoot. Ranges are changed in the type list itself. */
+  private weatherPace = 1;
+  private weatherKey = '';
+  private clearRange: number[] = [];
+  private applyWeather() {
+    const now = (this.scenario.weather ?? []).filter((v) => !v.look && this.time >= v.from && this.time < v.to).map((v) => v.kind);
+    const key = now.join();
+    if (key === this.weatherKey) return;
+    this.weatherKey = key;
+    if (!this.clearRange.length) this.clearRange = this.typeList.map((t) => t.ranged?.range ?? 0);
+    const has = (k: (typeof now)[number]) => now.includes(k);
+    this.weatherPace = (has('snow') ? 0.75 : 1) * (has('rain') ? 0.9 : 1) * (has('sandstorm') ? 0.8 : 1) * (has('night') ? 0.85 : 1);
+    const sight = (has('fog') ? 0.4 : 1) * (has('sandstorm') ? 0.4 : 1) * (has('night') ? 0.5 : 1) * (has('snow') ? 0.75 : 1) * (has('rain') ? 0.75 : 1);
+    this.typeList.forEach((t, i) => {
+      // Tanks and aircraft have better sights.
+      if (t.ranged) t.ranged.range = this.clearRange[i] * (t.turret || t.flies ? Math.sqrt(sight) : sight);
+    });
   }
 
   // Stalemate: when nobody has been hurt and nobody has got anywhere for a while, the battle ends undecided.

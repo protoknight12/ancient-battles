@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- sherman-turret: M4A1 Sherman turret, pivot at the centre. 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<path d="M0.7 0L2.5 0" fill="none" stroke="#2a1f17" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.7 0L2.5 0" fill="none" stroke="#5f643b" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="0.62" y="-0.32" width="0.32" height="0.64" rx="0.12" fill="#5f643b" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.75 -0.36Q0.55 -0.86 -0.15 -0.88Q-1 -0.85 -1.15 -0.35V0.35Q-1 0.85 -0.15 0.88Q0.55 0.86 0.75 0.36Z" fill="#7b804f" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.25" cy="0.4" r="0.27" fill="#5f643b" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.2" cy="-0.42" r="0.2" fill="#5f643b" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<g transform="translate(0.28 0)"><path d="M0 -0.3L0.07 -0.1L0.29 -0.09L0.11 0.04L0.18 0.24L0 0.12L-0.18 0.24L-0.11 0.04L-0.29 -0.09L-0.07 -0.1Z" fill="#f6f2e6" stroke="#2a1f17" stroke-width=".05"/></g>
+<circle cx="-0.78" cy="0" r="0.16" fill="#ffffff" stroke="#2a1f17" stroke-width="0.07" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+</svg>

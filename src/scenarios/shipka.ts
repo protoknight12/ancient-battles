@@ -269,6 +269,7 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
       ],
       sideNames: ['Russians and Bulgarians', 'Ottomans'],
       ambience: 'wind',
+      weather: [D2, D3, D4, D5, D6].map((d) => ({ kind: 'night' as const, from: d - 26, to: d + 6, look: true })),
       timeLimit: { seconds: END, winner: 0, text: 'The Ottoman attacks have failed after six days. The Shipka Pass stays in Russian and Bulgarian hands, and the Balkans are not reopened to the Ottomans.' },
       camera: { x: 4600, y: 5800, zoom: 0.35 },
       provinces: PROVINCES,

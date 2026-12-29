@@ -8,9 +8,9 @@ export type Era = (typeof ERAS)[number];
 const LISTS: Record<Exclude<Era, 'Ancient'>, string> = {
   'Middle Ages': 'teutonic-knight sergeant estonian druzhina militia knight mounted-sergeant rus-archer crossbowman swordsman crusader-knight crusader-foot fatimid-infantry fatimid-archer fatimid-cavalry',
   '19th century': 'bulgarian-infantry serbian-infantry bulgarian-volunteer krupp-gun la-hitte-gun hussar imperial-infantry opalchenets ottoman-infantry imperial-gun ottoman-gun cossack circassian',
-  'World Wars': 'russian-infantry russian-militia russian-gassed german-infantry russian-maxim german-mg russian-gun german-howitzer',
+  'World Wars': 'russian-infantry russian-militia russian-gassed german-infantry russian-maxim german-mg russian-gun german-howitzer gi-1944 german-1944 sherman destroyer',
   Modern: 'us-infantry coalition-infantry iraqi-infantry m1a1 challenger amx30 m60 t72 t55 bradley warrior bmp m109 mlrs iraqi-gun a10 f16 apache',
-  'Forts and siege': 'bunker bunker-mg mg-nest tower trebuchet catapult ballista battering-ram siege-tower',
+  'Forts and siege': 'bunker bunker-mg casemate mg-nest tower trebuchet catapult ballista battering-ram siege-tower',
 };
 const ERA_OF = new Map<string, Era>(Object.entries(LISTS).flatMap(([era, ids]) => ids.split(' ').map((id) => [id, era as Era] as [string, Era])));
 
@@ -20,6 +20,7 @@ export function kindOf(u: UnitType): string {
   if (u.ship) return 'Ship';
   if (u.flies) return 'Aircraft';
   if (u.siege) return 'Siege machine';
+  if (u.id === 'destroyer') return 'Ship';
   if (u.static) return 'Fortification';
   if (u.turret) return 'Vehicle';
   if (u.weapon === 'cannon' || u.crewServed) return 'Gun';

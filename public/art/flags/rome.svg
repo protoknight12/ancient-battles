@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" width="300" height="200">
+<!-- Rome, 3rd century BC: an eagle standard. One of several animal standards of the legions then; the red field is a modern convention. -->
+<rect x="2" y="2" width="146" height="96" fill="#8e1f1f" stroke="#2a1f17" stroke-width="4"/><g fill="#e9b949" stroke="#2a1f17" stroke-width="2.5" stroke-linejoin="round"><path d="M70 34C56 20 38 18 22 22C27 27 27 31 25 35C32 34 34 38 32 42C40 41 43 45 41 49C52 51 60 50 70 54Z"/><path d="M80 34C94 20 112 18 128 22C123 27 123 31 125 35C118 34 116 38 118 42C110 41 107 45 109 49C98 51 90 50 80 54Z"/><path d="M69 54L64 70L75 66L86 70L81 54Z"/><ellipse cx="75" cy="42" rx="9" ry="14"/><circle cx="75" cy="24" r="6.5"/><path d="M80 22L88 26L79 28Z"/><path d="M50 76H100L96 84H54Z"/></g>
+</svg>

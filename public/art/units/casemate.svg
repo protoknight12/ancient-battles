@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- casemate: concrete gun emplacement of the Atlantic Wall, embrasure and barrel facing +x. class="tint" takes the faction colour. -->
+<path d="M-2.3 -2.5L1.4 -2.5L2.3 -1.2L2.3 1.2L1.4 2.5L-2.3 2.5Z" fill="#8b7b56" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round"/>
+<path d="M-1.9 -2L1.15 -2L1.85 -1V1L1.15 2L-1.9 2Z" fill="#a7a69c" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round"/>
+<path d="M-1.9 .5H1.85V1L1.15 2L-1.9 2Z" fill="#000" opacity=".15"/>
+<path d="M0.5 -0.55L1.87 -0.95V0.95L0.5 0.55Z" fill="#1d1712" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round"/>
+<path d="M0.3 0L2.7 0" stroke="#2a1f17" stroke-width="0.44" stroke-linecap="round"/><path d="M0.3 0L2.7 0" stroke="#6d7468" stroke-width="0.24" stroke-linecap="round"/><path d="M2.5 0L2.75 0" stroke="#2a1f17" stroke-width="0.5"/><path d="M2.54 0L2.72 0" stroke="#565c52" stroke-width="0.34"/>
+<rect x="-1.5" y="-1.6" width="0.9" height="0.9" rx="0.1" fill="#ffffff" stroke="#2a1f17" stroke-width="0.09" class="tint"/><rect x="-1.9" y="0.6" width="0.5" height="0.9" rx="0.06" fill="#6f4a2a" stroke="#2a1f17" stroke-width="0.09"/>
+<path d="M-0.4 -1.7l0.5 0.3M0.4 1.5l0.5 -0.2M-0.9 1.2l0.4 0.3" stroke="#7d7c73" stroke-width="0.08" stroke-linecap="round"/>
+</svg>

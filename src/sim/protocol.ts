@@ -11,7 +11,7 @@ export const FORMS = ['line', 'phalanx', 'shieldwall', 'column', 'orb', 'crescen
 export const ORDERS = ['hold', 'defend', 'advance', 'charge', 'skirmish', 'withdraw', 'surrender', 'shoot'] as const;
 
 export type ToWorker =
-  | { type: 'init'; id: string; seed: number; per: number; custom?: BattleDoc; survivors?: Survivors }
+  | { type: 'init'; id: string; seed: number; per: number; custom?: BattleDoc; survivors?: Survivors; what?: string[] }
   /** Run this many steps, then send a snapshot. `recycle` returns the previous snapshot's buffers for reuse. */
   | { type: 'run'; steps: number; recycle?: ArrayBuffer[] }
   /** Go to this moment (back or forward), then send a 'seeked' snapshot. A later seek replaces one still running. */
@@ -27,6 +27,7 @@ export interface Snapshot {
   puffX: Float32Array; puffY: Float32Array; puffAge: Float32Array; puffSize: Float32Array;
   evCount: number; evType: Uint8Array; evX: Float32Array; evY: Float32Array;
   messages: string[];
+  goals: number[];
   reg: Float64Array;
   /** The ice grid, only when it changed. */
   ice: Uint8Array | null;

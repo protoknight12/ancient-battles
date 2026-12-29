@@ -1,4 +1,4 @@
-import type { TerrainDef } from './types';
+import { GROUND, type TerrainDef } from './types';
 import { Works, WorkState } from './works';
 
 /** Water shallower than this can be waded. */
@@ -219,6 +219,20 @@ export class Terrain {
     return Math.max(0, this.def.seaLevel - this.heightAt(x, y));
   }
 
+  /** What covers the ground here (GROUND). */
+  groundAt(x: number, y: number): number {
+    const g = this.def.ground;
+    if (!g) return 0;
+    const c = Math.min(this.def.cols - 1, Math.max(0, Math.round(x / this.cellW)));
+    return g[Math.min(this.def.rows - 1, Math.max(0, Math.round(y / this.cellH))) * this.def.cols + c];
+  }
+
+  /** How forest, marsh and roads change the pace. `heavy` = horses and vehicles. */
+  pace(x: number, y: number, heavy: boolean): number {
+    const g = this.groundAt(x, y);
+    return g === GROUND.forest ? (heavy ? 0.45 : 0.75) : g === GROUND.marsh ? (heavy ? 0.35 : 0.5) : g === GROUND.road || g === GROUND.bridge ? 1.2 : 1;
+  }
+
   iceIndex(x: number, y: number): number {
     const cx = Math.min(this.iceCols - 1, Math.max(0, Math.floor(x / this.iceCell)));
     const cy = Math.min(this.iceRows - 1, Math.max(0, Math.floor(y / this.iceCell)));
@@ -239,6 +253,7 @@ export class Terrain {
   walkable(x: number, y: number): boolean {
     if (x < 0 || y < 0 || x > this.def.width || y > this.def.height) return false;
     if (this.solid && this.solid[Math.floor(y / SOLID) * this.solidCols + Math.floor(x / SOLID)] === 1) return false;
+    if (this.def.ground && this.groundAt(x, y) === GROUND.bridge) return true;
     const d = this.depth(x, y);
     if (d > FORD_DEPTH) return !!this.def.frozen && this.ice[this.iceIndex(x, y)] === 1;
     return !this.isSteep(x, y);

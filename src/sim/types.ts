@@ -14,7 +14,7 @@ export interface WorkDef {
   name?: string;
 }
 /** Houses and landmarks: solid, drawn from public/art/works/<kind>.svg. */
-export const BUILDINGS = ['house', 'dome-house', 'hut', 'church', 'mosque', 'dome-of-the-rock', 'citadel'] as const;
+export const BUILDINGS = ['house', 'dome-house', 'hut', 'church', 'mosque', 'dome-of-the-rock', 'citadel', 'landing-craft'] as const;
 export interface BuildingDef { kind: (typeof BUILDINGS)[number]; /** Centre. */ x: number; y: number; w: number; h: number; /** Radians. */ rot?: number }
 export type Shield = 'none' | 'round' | 'large-round' | 'wicker' | 'kite' | 'heater';
 export type Mount = 'none' | 'horse' | 'armoured-horse' | 'camel' | 'elephant';
@@ -73,6 +73,8 @@ export interface UnitType {
   fortified?: [number, number];
   /** Embrasure: fires only this far (radians) either side of the way it was placed. */
   arc?: number;
+  /** Drawn this many metres across instead of 6, and never turned to aim (a warship lying off a beach). */
+  art?: number;
   /** Cannot shoot closer than this (metres). */
   minRange?: number;
   /** Siege machines: throws boulders or bolts, batters walls, or bridges them. */
@@ -129,6 +131,8 @@ export interface OrderChange {
   speed?: number;
   /** The regiment breaks and flees on the spot (towards this order's waypoint if it has `leave`). */
   panic?: boolean;
+  /** From now on they strike less hard and shoot less often (0..1): hemmed in shoulder to shoulder, pinned down, or worn out. */
+  vigour?: number;
 }
 
 /** Poison gas released along the line (x1,y1)-(x2,y2) and carried by the wind (see sim/gas.ts). */
@@ -166,6 +170,8 @@ export interface Aftermath {
 
 export interface RegimentDef {
   name: string;
+  /** The name before translation (see i18n.ts). */
+  key?: string;
   faction: string;
   unitType: string;
   /** Number of circles in this regiment. */
@@ -232,7 +238,29 @@ export interface FactionDef {
   side: number;
 }
 
+/** What covers the ground (TerrainDef.ground). */
+export const GROUND = { open: 0, forest: 1, road: 2, bridge: 3, marsh: 4 } as const;
+
+/** A place a side can win the battle by holding. */
+export interface GoalDef {
+  name: string;
+  side: number;
+  x: number; y: number; r: number;
+  /** How long it has to be held without a break (seconds). */
+  seconds: number;
+}
+
+export const WEATHERS = ['rain', 'fog', 'snow', 'night', 'sandstorm'] as const;
+export interface WeatherDef {
+  kind: (typeof WEATHERS)[number];
+  from: number; to: number;
+  /** Only drawn: no effect on ranges and marching (the battle's numbers already include it). */
+  look?: boolean;
+}
+
 export interface TerrainDef {
+  /** Per heightmap sample: what covers the ground there (GROUND). */
+  ground?: Uint8Array;
   width: number;
   height: number;
   /** Heightmap resolution (samples per axis). */
@@ -357,9 +385,13 @@ export interface Scenario {
   /** Short historical notes shown in the briefing. */
   notes?: string[];
   aftermath?: Aftermath;
+  goals?: GoalDef[];
+  weather?: WeatherDef[];
   /** Background ambience. */
   /** Names for the two sides in the HUD, e.g. ['Greeks', 'Persians']. */
   sideNames?: [string, string];
+  /** The what-if changes in force, as shown to the player (scenarios/variants.ts). */
+  whatIf?: string[];
   ambience?: 'sea' | 'wind' | 'ice';
   /** Side that wins when time runs out (e.g. defenders holding a pass). */
   /** `enemyBelow`: the winner has only won if no more than this share of the other side still stands (for attackers who have to take something). */

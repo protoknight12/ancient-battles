@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- velite: Roman veles: young light infantry with javelins, a small round shield and a wolfskin over the helmet. 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.05" cy="0" r="0.32" fill="#8d8071" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.2 -0.27L-0.05 -0.4L0.03 -0.24Z" fill="#8d8071" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.2 0.27L-0.05 0.4L0.03 0.24Z" fill="#8d8071" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.1 0L0.34 0" fill="none" stroke="#2a1f17" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.1 0L0.34 0" fill="none" stroke="#8d8071" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-0.5 0.42L1.05 0.42" fill="none" stroke="#2a1f17" stroke-width="0.29" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.5 0.42L1.05 0.42" fill="none" stroke="#a8713f" stroke-width="0.07" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1.0 0.42Q1.1800000000000002 0.3 1.35 0.42Q1.1800000000000002 0.54 1.0 0.42Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.28" cy="0.42" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.3" cy="-0.42" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.05 -0.62L0.95 -0.66" fill="none" stroke="#2a1f17" stroke-width="0.19" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.05 -0.62L0.95 -0.66" fill="none" stroke="#a8713f" stroke-width="0.05" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="0.48" cy="-0.42" r="0.3" fill="#ffffff" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<circle cx="0.5" cy="-0.42" r="0.09" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
