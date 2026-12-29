@@ -51,6 +51,41 @@ export const AFTERMATH: Record<string, Aftermath> = {
     ],
     sources: 'Herodotus, Histories 7.219-238 and 8.24-25; Plutarch, On the Malice of Herodotus.',
   },
+  gaugamela: {
+    losses: [
+      'Between 100 (Arrian) and 500 (Diodorus) killed, and very many wounded. Arrian adds that more than 1,000 horses were lost. The writers wanted the number to be small.',
+      'Not known. Curtius gives 40,000 dead, Diodorus 90,000, Arrian an impossible 300,000.',
+    ],
+    after: [
+      'Babylon opened its gates, and Mazaeus, who had beaten back Parmenion for hours, became its governor. Susa followed, and then Persepolis, which Alexander burned.',
+      'Darius fled to the mountains of Media to raise a new army. In the summer of 330 BC Bessus had him murdered.',
+      'The empire that had fought the Greeks at Thermopylae and Salamis was gone. Greek became a language of kings and traders from Egypt to India.',
+    ],
+    differs: [
+      'The Persian army is of a size that historians think possible, not the million men of the ancient writers.',
+      'Clouds of dust hid most of this battle from those who fought in it. The game leaves the dust out, so you see more than Alexander did.',
+      'How the Persians reached the camp is told in several ways. The game follows Arrian.',
+    ],
+    sources: 'Arrian, Anabasis 3.8-15; Diodorus 17.56-61; Curtius 4.12-16; Plutarch, Alexander 31-33; Babylonian Astronomical Diaries.',
+  },
+  cannae: {
+    losses: [
+      'About 5,700 killed according to Polybius, about 8,000 according to Livy. Most were Gauls.',
+      'Livy: 48,200 killed and about 19,000 captured. Polybius: about 70,000 killed. Among them were the consul Paullus and 80 senators.',
+    ],
+    after: [
+      'Capua and much of southern Italy went over to Hannibal, and King Philip V of Macedon became his ally.',
+      'Rome did not ask for peace. It armed young boys and 8,000 slaves, avoided great battles against Hannibal, and fought his allies instead.',
+      'In 202 BC Scipio, who had survived Cannae as a young officer, beat Hannibal at Zama in Africa.',
+      'Generals have studied the encirclement ever since. Schlieffen in Germany planned whole campaigns after it.',
+    ],
+    differs: [
+      'In the game some Romans break out and run. In the real battle very few of those inside the ring got away.',
+      'The Romans in the ring were pressed together so tightly that they could not use their weapons. The game shows this by letting them strike less and less hard.',
+      'Paullus began the day with the cavalry on the right and rode to the centre later. In the game he is in the centre from the start.',
+    ],
+    sources: 'Polybius 3.107-117; Livy 22.44-54.',
+  },
   salamis: {
     losses: [
       'More than 40 ships, according to Diodorus, who wrote four centuries later.',
@@ -167,6 +202,25 @@ export const AFTERMATH: Record<string, Aftermath> = {
       'That the Germans ran in panic at the sight of the "dead men" is the popular story. It is certain that their attack failed. How much of that was the counterattack and how much the Russian guns is disputed.',
     ],
     sources: 'S. Khmelkov, Struggle for Osowiec (1939); later Russian and German studies.',
+  },
+  omaha: {
+    losses: [
+      'At least 2,400 killed, wounded and missing out of about 34,000 men landed. Newer counts reach 4,700 and more.',
+      'About 1,200 killed, wounded and missing in the 352nd Division.',
+    ],
+    after: [
+      'By evening the Americans held a strip of land only about two kilometres deep, much less than planned, but it was enough.',
+      'The five landing beaches were joined within a week. More than two million Allied soldiers came to France by the end of August.',
+      'Paris was freed on 25 August 1944. Germany surrendered on 8 May 1945.',
+      'Above the beach at Colleville lies the American cemetery, with more than 9,000 graves.',
+    ],
+    differs: [
+      'The game ends when the Americans hold Saint-Laurent for a while. The real fight for the villages went on into the night.',
+      'Engineers, medics, artillery and most of the ships and boats are left out, and so are the mines on the bluffs.',
+      'The tide rose fast that morning and drowned many wounded men. In the game it stays low.',
+      'The strongpoints are simplified: a few guns stand for many.',
+    ],
+    sources: 'US Army, Omaha Beachhead (1945); Joseph Balkoski, Omaha Beach (2004).',
   },
   'desert-sabre': {
     losses: [

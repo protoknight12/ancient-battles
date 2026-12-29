@@ -14,7 +14,7 @@ export interface WorkDef {
   name?: string;
 }
 /** Houses and landmarks: solid, drawn from public/art/works/<kind>.svg. */
-export const BUILDINGS = ['house', 'dome-house', 'hut', 'church', 'mosque', 'dome-of-the-rock', 'citadel'] as const;
+export const BUILDINGS = ['house', 'dome-house', 'hut', 'church', 'mosque', 'dome-of-the-rock', 'citadel', 'landing-craft'] as const;
 export interface BuildingDef { kind: (typeof BUILDINGS)[number]; /** Centre. */ x: number; y: number; w: number; h: number; /** Radians. */ rot?: number }
 export type Shield = 'none' | 'round' | 'large-round' | 'wicker' | 'kite' | 'heater';
 export type Mount = 'none' | 'horse' | 'armoured-horse' | 'camel' | 'elephant';
@@ -73,6 +73,8 @@ export interface UnitType {
   fortified?: [number, number];
   /** Embrasure: fires only this far (radians) either side of the way it was placed. */
   arc?: number;
+  /** Drawn this many metres across instead of 6, and never turned to aim (a warship lying off a beach). */
+  art?: number;
   /** Cannot shoot closer than this (metres). */
   minRange?: number;
   /** Siege machines: throws boulders or bolts, batters walls, or bridges them. */
@@ -129,6 +131,8 @@ export interface OrderChange {
   speed?: number;
   /** The regiment breaks and flees on the spot (towards this order's waypoint if it has `leave`). */
   panic?: boolean;
+  /** From now on they strike less hard and shoot less often (0..1): hemmed in shoulder to shoulder, pinned down, or worn out. */
+  vigour?: number;
 }
 
 /** Poison gas released along the line (x1,y1)-(x2,y2) and carried by the wind (see sim/gas.ts). */

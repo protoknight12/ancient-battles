@@ -11,6 +11,9 @@ Tiles (free, no account): https://copernicus-dem-30m.s3.amazonaws.com/
   Copernicus_DSM_COG_10_N42_00_E022_00_DEM.tif and ..._N42_00_E023_00_DEM.tif  (Slivnitsa)
   Copernicus_DSM_COG_10_N42_00_E025_00_DEM.tif  (Shipka Pass)
   Copernicus_DSM_COG_10_N31_00_E035_00_DEM.tif  (Jerusalem)
+  Copernicus_DSM_COG_10_N41_00_E016_00_DEM.tif  (Cannae)
+  Copernicus_DSM_COG_10_N36_00_E043_00_DEM.tif  (Gaugamela)
+  Copernicus_DSM_COG_10_N49_00_W001_00_DEM.tif  (Omaha Beach)
 The 1885 campaign map uses the coarser GLO-90 tiles (https://copernicus-dem-90m.s3.amazonaws.com/):
   Copernicus_DSM_COG_30_N{41,42,43}_00_E{022,023,024,025}_00_DEM.tif
 Pass the names of the maps to build after the folder to build only some, e.g.
@@ -24,11 +27,12 @@ import json, math, os, sys
 import numpy as np
 import tifffile
 from scipy import ndimage
+from scipy.interpolate import splev, splprep
 
 CELL = 4.0  # metres per heightmap sample
 
 def load_tile(folder, lat, lon):
-    name = f"Copernicus_DSM_COG_10_N{lat:02d}_00_E{lon:03d}_00_DEM.tif"
+    name = f"Copernicus_DSM_COG_10_N{lat:02d}_00_{'E' if lon >= 0 else 'W'}{abs(lon):03d}_00_DEM.tif"
     alt = f"N{lat:02d}_00_E{lon:03d}_00.tif"
     path = os.path.join(folder, name if os.path.exists(os.path.join(folder, name)) else alt)
     return tifffile.imread(path).astype(np.float32)
@@ -238,7 +242,69 @@ def jerusalem(folder, out_dir):
     h = ndimage.gaussian_filter(h, 0.6)
     save(out_dir, "jerusalem", h, w, ht, -100.0, {"box": box})
 
-MAPS = {"jerusalem": jerusalem, "salamis": salamis, "shipka": shipka, "osowiec": osowiec, "desertsabre": desertsabre, "thermopylae": thermopylae, "peipus": peipus, "slivnitsa": slivnitsa, "campaign1885": campaign1885}
+def near_line(shape, w, ht, line):
+    """Distance in metres from every sample to a polyline given in metres."""
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(np.float32)
+    xx *= w / (shape[1] - 1)
+    yy *= ht / (shape[0] - 1)
+    dist = np.full(shape, 1e9, np.float32)
+    for (x1, y1), (x2, y2) in zip(line, line[1:]):
+        t = np.clip(((xx - x1) * (x2 - x1) + (yy - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2), 0, 1)
+        dist = np.minimum(dist, np.hypot(xx - x1 - t * (x2 - x1), yy - y1 - t * (y2 - y1)))
+    return dist
+
+def cannae(folder, out_dir):
+    """Cannae, 2 August 216 BC: the plain of the Aufidus (today Ofanto) below the hill of Cannae, drawn at 1:4.
+    The river has moved since. Its modern bed is smoothed away and an ancient one is carved in further from the hill,
+    along old channel marks, so that the armies fit between river and hills as Polybius describes. The course is a guess."""
+    SCALE = 4.0
+    tile = load_tile(folder, 41, 16)
+    box = dict(lat0=41.285, lat1=41.345, lon0=16.09, lon1=16.19)
+    h, w, ht = resample(tile, 41, 16, **box, cell=8.0)
+    # Banks, roads and trees of today: opened away on the plain, but not on the scarp and the hill.
+    flat = ndimage.gaussian_filter(ndimage.median_filter(h, 25), 6)
+    steep = ndimage.gaussian_filter((ndimage.gaussian_gradient_magnitude(flat, 3) > 0.5).astype(np.float32), 10)
+    k = np.clip(steep * 4, 0, 1)
+    h = flat * (1 - k) + ndimage.gaussian_filter(h, 1.2) * k
+    h = h - np.percentile(h, 0.5) + 2.0
+    h += detail(h.shape, 7, 0.4)
+    river = [(-100, 6500), (500, 5900), (900, 5250), (1500, 4900), (2250, 4350), (2700, 3650), (3500, 3150), (3950, 2500), (4700, 2150), (5400, 1500), (6300, 1350), (7100, 850), (8500, 700)]
+    river = list(zip(*splev(np.linspace(0, 1, 60), splprep(np.array(river, float).T, s=0)[0])))
+    d = near_line(h.shape, w, ht, river)
+    d += ndimage.gaussian_filter(np.random.default_rng(8).standard_normal(h.shape), 9) * 220
+    h -= 1.6 * np.clip(1 - (d - 40) / 160, 0, 1)
+    h = np.maximum(h, 0.4)
+    h[d < 42] = -2.0
+    save(out_dir, "cannae", h, w / SCALE, ht / SCALE, 0.0, {"box": box, "mapScale": SCALE})
+
+def gaugamela(folder, out_dir):
+    """Gaugamela, 1 October 331 BC: the plain by Karamlesh east of Mosul, at the foot of Jebel Maqlub, drawn at 1:5.
+    The exact site is disputed. Smoothed, because the fields and villages in the surface model are modern."""
+    SCALE = 5.0
+    tile = load_tile(folder, 36, 43)
+    box = dict(lat0=36.27, lat1=36.345, lon0=43.34, lon1=43.46)
+    h, w, ht = resample(tile, 36, 43, **box, cell=12.0)
+    h = ndimage.gaussian_filter(ndimage.median_filter(h, 21), 3.0)
+    h += detail(h.shape, 9, 0.6)
+    save(out_dir, "gaugamela", h, w / SCALE, ht / SCALE, -100.0, {"box": box, "mapScale": SCALE})
+
+def omaha(folder, out_dir):
+    """Omaha Beach, 6 June 1944: the coast between Pointe de la Percee and Colleville, drawn at 1:2.5.
+    The elevation model shows high water, so the tidal flat of H-hour (low tide, about 300 m of sand) is added in front of it."""
+    SCALE = 2.5
+    tile = load_tile(folder, 49, -1)
+    box = dict(lat0=49.348, lat1=49.393, lon0=-0.92, lon1=-0.80)
+    h, w, ht = resample(tile, 49, -1, **box, cell=8.0)
+    land = open_water(h > 0.6, 4000)
+    out = ndimage.distance_transform_edt(~land) * 8.0  # metres seaward of the high water line
+    h = ndimage.gaussian_filter(np.where(land, np.maximum(h, 3.0), 3.0), 0.9)
+    h += detail(h.shape, 10, 0.5) * land
+    beach = 3.0 - out / 300 * 2.6
+    sea = -np.minimum(1.0 + (out - 300) * 0.012, 14.0)
+    h = np.where(land, np.maximum(h, 3.0), np.where(out < 300, beach, sea))
+    save(out_dir, "omaha", h, w / SCALE, ht / SCALE, 0.0, {"box": box, "mapScale": SCALE})
+
+MAPS = {"cannae": cannae, "gaugamela": gaugamela, "omaha": omaha, "jerusalem": jerusalem, "salamis": salamis, "shipka": shipka, "osowiec": osowiec, "desertsabre": desertsabre, "thermopylae": thermopylae, "peipus": peipus, "slivnitsa": slivnitsa, "campaign1885": campaign1885}
 
 if __name__ == "__main__":
     folder = sys.argv[1] if len(sys.argv) > 1 else "."

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- legionary: Roman legionary (hastatus or princeps): long oval scutum, short sword, bronze helmet with feathers. 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.04" cy="0" r="0.3" fill="#d6a046" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.12 -0.16L-0.12 0.16" fill="none" stroke="#2a1f17" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.12 -0.16L-0.12 0.16" fill="none" stroke="#7a2a22" stroke-width="0.08" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0.5 0.32L1.0 0.32L1.2 0.4L1.0 0.48000000000000004L0.5 0.48000000000000004Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.48 0.24000000000000002L0.48 0.56" fill="none" stroke="#2a1f17" stroke-width="0.29" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.48 0.24000000000000002L0.48 0.56" fill="none" stroke="#d6a046" stroke-width="0.07" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="0.34" cy="0.4" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.36" cy="-0.3" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M0.62 -0.98Q0.86 -0.3 0.62 0.3Q0.42 0.2 0.46 -0.34Q0.42 -0.88 0.62 -0.98Z" fill="#ffffff" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+<path d="M0.6 -0.74L0.66 0.06" fill="none" stroke="#2a1f17" stroke-width="0.07" stroke-linejoin="round" paint-order="stroke"/>
+<ellipse cx="0.68" cy="-0.34" rx="0.09" ry="0.17" fill="#d6a046" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

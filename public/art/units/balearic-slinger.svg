@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- balearic-slinger: Balearic slinger: goatskin cloak, spare slings around the head. 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<ellipse cx="-0.16" cy="0" rx="0.44" ry="0.56" fill="#cbb288" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.05" cy="0" r="0.29" fill="#5e3c22" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.3 -0.14Q-0.05 0.02 0.18 -0.14" fill="none" stroke="#2a1f17" stroke-width="0.13" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.3 -0.14Q-0.05 0.02 0.18 -0.14" fill="none" stroke="#efe2c0" stroke-width="0.05" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0.4 0.4Q0.8 0.25 1.2 0.5Q0.85 0.65 0.4 0.44" fill="none" stroke="#2a1f17" stroke-width="0.17" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.4 0.4Q0.8 0.25 1.2 0.5Q0.85 0.65 0.4 0.44" fill="none" stroke="#efe2c0" stroke-width="0.05" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1.22" cy="0.5" r="0.12" fill="#b9b4a8" stroke="#2a1f17" stroke-width="0.14" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.32" cy="0.42" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.34" cy="-0.36" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.36" cy="-0.36" r="0.1" fill="#ffffff" stroke="#2a1f17" stroke-width="0.1" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+</svg>

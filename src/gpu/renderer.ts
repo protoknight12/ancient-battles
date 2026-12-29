@@ -274,6 +274,7 @@ export class Renderer {
       + (w.scenario.naval ? CRESTS + MAX_SWIMMERS : 0) + (w.ship.length > 1 ? w.n * 3 : 0);
     // Maps drawn at a reduced scale can draw the soldiers bigger so they stay visible.
     const S = CELL_M * (w.scenario.spriteScale ?? 1);
+    const wide = (i: number) => (w.typeList[w.type[i]].art ?? CELL_M) / CELL_M;
     this.ensureInst(total);
     const a = this.inst;
     let k = 0;
@@ -293,7 +294,7 @@ export class Renderer {
     this.ships(cam, time, push, vis, cellOf, tints);
     for (let i = 0; i < w.n; i++) {
       if (w.state[i] !== State.Dead || !vis(w.x[i], w.y[i]) || w.typeList[w.type[i]].ship) continue;
-      push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 1, 0, 0.7);
+      push(w.x[i], w.y[i], S * wide(i), S * wide(i), w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 1, 0, 0.7);
       const tc = turretOf[w.type[i]];
       if (tc !== undefined) push(w.x[i], w.y[i], S, S, w.turret[i], tc, tints[w.faction[i]], 1, 0, 0.9);
     }
@@ -337,7 +338,7 @@ export class Renderer {
       const st = w.state[i];
       if ((st !== State.Active && st !== State.Routing && st !== State.Surrendered) || !vis(w.x[i], w.y[i]) || w.typeList[w.type[i]].flies || w.typeList[w.type[i]].ship) continue;
       const alpha = st === State.Surrendered ? 0.6 : 1;
-      push(w.x[i], w.y[i], S, S, w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 0, w.hitFlash[i], alpha);
+      push(w.x[i], w.y[i], S * wide(i), S * wide(i), w.facing[i], cellOf[w.type[i]], tints[w.faction[i]], 0, w.hitFlash[i], alpha);
       const tc = turretOf[w.type[i]];
       if (tc === undefined) continue;
       push(w.x[i], w.y[i], S, S, w.turret[i], tc, tints[w.faction[i]], 0, w.hitFlash[i], alpha);

@@ -75,6 +75,8 @@ export interface Regiment {
   waypoint: { x: number; y: number } | null;
   leave: boolean;
   forcedTarget: string | null;
+  /** How well they still fight: 1, or less when an order says that they are hemmed in (OrderChange.vigour). */
+  vigour: number;
   reachedWaypoint: boolean;
   /** A holding regiment joins the fight once enemies come close. */
   triggered: boolean;
@@ -312,7 +314,7 @@ export class World {
         mounted: type.mount !== 'none', units: [], initial: def.count, alive: def.count, morale: 1,
         routed: false, routedAt: 0, rallied: false, surrendered: false, arrived: !(def.arrive && def.arrive > 0),
         ax: def.x, ay: def.y, facing: def.facing, spacing, width: def.width, shift: 0, slots: new Float32Array(0),
-        order: def.order, orderIdx: 0, waypoint: def.waypoint ?? null, leave: false, forcedTarget: null,
+        order: def.order, orderIdx: 0, waypoint: def.waypoint ?? null, leave: false, forcedTarget: null, vigour: 1,
         reachedWaypoint: !def.waypoint, triggered: false, engaged: 0, target: null, cx: def.x, cy: def.y,
         path: [], pathFor: null, pathT: 0, cav: 'approach', cavT: 0, cavHome: null, leader: null,
         commanderUnit: -1, charging: false, relievedBy: null, committed: false,
@@ -744,6 +746,7 @@ export class World {
           r.ax = r.cx; r.ay = r.cy;
         }
         if (!r.routed && !r.surrendered) this.applyOrder(r, o.order, o.waypoint, o.target, o.leave, o.speed);
+        if (o.vigour !== undefined) r.vigour = o.vigour;
         if (o.panic && !r.routed && !r.surrendered) this.rout(r);
       }
 
@@ -1202,11 +1205,11 @@ export class World {
     const covers = (tx: number, ty: number) => ut.arc === undefined || Math.abs(wrapAngle(Math.atan2(ty - y, tx - x) - r.def.facing)) <= ut.arc;
     const inReach = (tx: number, ty: number) => { const d = Math.hypot(tx - x, ty - y); return d >= min && d <= rg.range && covers(tx, ty); };
     const shoot = (tx: number, ty: number) => {
-      const kind = ut.siege === 'boulder' ? PK.Boulder : ut.siege === 'bolt' ? PK.Bolt : ut.weapon === 'rifle' ? PK.Bullet : PK.Arrow;
+      const kind = ut.siege === 'boulder' ? PK.Boulder : ut.siege === 'bolt' ? PK.Bolt : ut.weapon === 'cannon' ? PK.Shell : ut.weapon === 'rifle' ? PK.Bullet : PK.Arrow;
       this.fire(i, tx, ty, rg.damage, rg.spread, rg.range, kind);
       this.ammo[i]--;
-      this.rcd[i] = rg.cooldown * (0.8 + this.rand() * 0.4);
-      this.facing[i] = Math.atan2(ty - y, tx - x);
+      this.rcd[i] = (rg.cooldown / Math.max(0.05, r.vigour)) * (0.8 + this.rand() * 0.4);
+      if (!ut.art) this.facing[i] = Math.atan2(ty - y, tx - x);
     };
     // The nearest enemy regiment we can bear on.
     let foe: Regiment | null = null, bd = Infinity;
@@ -1379,6 +1382,7 @@ export class World {
       this.wound(target, tt.hp * 0.34);
       return;
     }
+    if (tt.art) { this.emit(Ev.HitMetal, x, y); return; } // a warship shrugs off the odd field-gun shell
     // Share of the whole structure one heavy round takes with it.
     const share = kind === 'shell' ? clamp(power / 100, 0.15, 0.5) : kind === 'tank-shell' ? clamp(power / 300, 0.1, 0.6)
       : kind === 'air-gun' ? 0.05 : 0.34;
@@ -1482,7 +1486,7 @@ export class World {
     const off = wrapAngle(want - this.turret[i]);
     this.turret[i] += Math.max(-TURRET_RATE * DT, Math.min(TURRET_RATE * DT, off));
     if (t < 0 || t === this.tgt[i] || Math.abs(off) > 0.08 || this.rcd[i] > 0 || this.ammo[i] <= 0 || !started) return;
-    this.rcd[i] = rg.cooldown * (0.8 + this.rand() * 0.4);
+    this.rcd[i] = (rg.cooldown / Math.max(0.05, r.vigour)) * (0.8 + this.rand() * 0.4);
     this.aimAt[i] = -1;
     if (this.friendNear(this.x[t], this.y[t], r.side, Math.max(0.6, 4 * this.rangeK))) return;
     this.fire(i, this.x[t], this.y[t], rg.damage, rg.spread, rg.range, ut.id === 'mlrs' ? PK.Rocket : ut.id === 'm109' ? PK.Shell : PK.TankShell);
@@ -1742,7 +1746,7 @@ export class World {
             if (this.cd[i] <= 0) {
               const sp = Math.hypot(this.vx[i], this.vy[i]);
               const charging = sp > ut.speed * 0.6 ? ut.chargeBonus : 1;
-              this.damage(e, ut.meleeDamage * (0.7 + this.rand() * 0.6) * charging, this.x[i], this.y[i], ut.weapon);
+              this.damage(e, ut.meleeDamage * r.vigour * (0.7 + this.rand() * 0.6) * charging, this.x[i], this.y[i], ut.weapon);
               this.cd[i] = ut.meleeCooldown * (0.8 + this.rand() * 0.4);
               if (charging > 1) { this.vx[i] *= 0.3; this.vy[i] *= 0.3; }
             }
@@ -1789,7 +1793,7 @@ export class World {
                 this.facing[i] = Math.atan2(this.y[pick] - this.y[i], this.x[pick] - this.x[i]);
                 break;
               }
-              this.rcd[i] = ut.ranged.cooldown * (0.8 + this.rand() * 0.4);
+              this.rcd[i] = (ut.ranged.cooldown / Math.max(0.05, r.vigour)) * (0.8 + this.rand() * 0.4);
             }
           }
           const [sx, sy] = this.slotPos(r, this.slot[i]);

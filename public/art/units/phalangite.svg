@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 6 6" width="256" height="256">
+<!-- phalangite: Macedonian phalangite: a sarissa 5 to 6 metres long held in both hands, small shield hung on the shoulder. 1 unit = 1 metre, facing right (+x). Elements with class="tint" take the faction colour. -->
+<circle cx="0" cy="0" r="0.46" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.22" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.04" cy="0" r="0.3" fill="#c39a4a" stroke="#2a1f17" stroke-width="0.12" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-0.3 0L0.2 0" fill="none" stroke="#2a1f17" stroke-width="0.19" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.3 0L0.2 0" fill="none" stroke="#b03a2e" stroke-width="0.07" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-1.6 0.3L2.6 0.3" fill="none" stroke="#2a1f17" stroke-width="0.29" stroke-linecap="round" stroke-linejoin="round"/><path d="M-1.6 0.3L2.6 0.3" fill="none" stroke="#a8713f" stroke-width="0.09" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2.5 0.3Q2.64 0.19 2.92 0.3Q2.64 0.41 2.5 0.3Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-1.8 0.3L-1.5 0.22L-1.5 0.38Z" fill="#c9ccd1" stroke="#2a1f17" stroke-width="0.18" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="-0.05" cy="0.36" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.62" cy="0.3" r="0.2" fill="#f6f2e6" stroke="#2a1f17" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.4" cy="-0.36" r="0.34" fill="#d6a046" stroke="#2a1f17" stroke-width="0.2" stroke-linejoin="round" paint-order="stroke"/>
+<circle cx="0.42" cy="-0.36" r="0.23" fill="#ffffff" stroke="#2a1f17" stroke-width="0.07" stroke-linejoin="round" paint-order="stroke" class="tint"/>
+</svg>

@@ -49,7 +49,7 @@ export interface BattleDoc {
     width: number; order: Order; formation: Formation; commander: string; delay: number;
     /** Where it marches first, and later orders in time order. `target` is the index of a regiment. */
     to?: { x: number; y: number };
-    orders?: { at: number; order: Order; x?: number; y?: number; target?: number; leave?: boolean; speed?: number; panic?: boolean }[];
+    orders?: { at: number; order: Order; x?: number; y?: number; target?: number; leave?: boolean; speed?: number; panic?: boolean; vigour?: number }[];
     /** Only in battles copied from a real one. */
     extra?: { per?: number; arrive?: number; spacing?: number; flank?: boolean; reserve?: boolean; marchSpeed?: number;
       follow?: number; fx?: number; fy?: number; falls?: boolean; fallsAt?: number };
@@ -120,7 +120,7 @@ export function toScenario(d: BattleDoc): Scenario {
         commanderFalls: e.falls, commanderFallsAt: e.fallsAt,
         follow: lead && names[e.follow!], followOffset: lead && { x: e.fx ?? 0, y: e.fy ?? 0 },
         orders: r.orders?.map((o) => ({ at: o.at, order: o.order, waypoint: o.x !== undefined && o.y !== undefined ? { x: o.x, y: o.y } : undefined,
-          target: o.target !== undefined ? names[o.target] : undefined, leave: o.leave, speed: o.speed, panic: o.panic })),
+          target: o.target !== undefined ? names[o.target] : undefined, leave: o.leave, speed: o.speed, panic: o.panic, vigour: o.vigour })),
       };
     }),
     speedFactor: d.speed, rangeFactor: k?.range, damageFactor: k?.damage, spriteScale: k?.sprite,
@@ -279,7 +279,7 @@ export function check(raw: unknown, h: Int16Array, ground?: Uint8Array): BattleD
       commander: str(r.commander, 40), delay: num(r.delay, 0, 3600),
       to: opt(r.to, (v) => ({ x: num(obj(v).x, -g.width, g.width * 2), y: num(obj(v).y, -g.height, g.height * 2) })),
       orders: opt(r.orders, (v) => list(v, 40, (q) => lean({ at: num(q.at, 0, 36000), order: oneOf(q.order, ALL_ORDERS), x: opt(q.x, (n) => num(n, -g.width, g.width * 2)), y: opt(q.y, (n) => num(n, -g.height, g.height * 2)),
-        target: opt(q.target, (n) => int(n, 0, last)), leave: flag(q.leave), speed: opt(q.speed, (n) => num(n, 0, 500)), panic: flag(q.panic) }))),
+        target: opt(q.target, (n) => int(n, 0, last)), leave: flag(q.leave), speed: opt(q.speed, (n) => num(n, 0, 500)), panic: flag(q.panic), vigour: opt(q.vigour, (n) => num(n, 0, 1)) }))),
       extra: opt(r.extra, (v) => { const e = obj(v), n = (k: string, lo: number, hi: number) => opt(e[k], (q) => num(q, lo, hi)); return lean({
         per: n('per', 1, 10000), arrive: n('arrive', 0, 36000), spacing: n('spacing', 0.1, 200), flank: flag(e.flank), reserve: flag(e.reserve), marchSpeed: n('marchSpeed', 0.01, 500),
         follow: opt(e.follow, (q) => int(q, 0, last)), fx: n('fx', -5000, 5000), fy: n('fy', -5000, 5000), falls: flag(e.falls), fallsAt: n('fallsAt', 0, 36000) }); }),

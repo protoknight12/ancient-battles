@@ -32,6 +32,26 @@ export const VARIANTS: Record<string, Variant[]> = {
     }) },
     noWall,
   ],
+  gaugamela: [
+    { id: 'no-charge', label: 'Alexander had not charged into the gap?', apply: (sc) => ({
+      ...sc,
+      regiments: sc.regiments.map((r) => (r.division === 'm-king'
+        ? { ...r, orders: r.orders?.slice(0, 1) }
+        // Nobody rides at Darius, so nobody on his side runs for that reason.
+        : sideOf(sc, r.faction) === 1 ? { ...r, orders: r.orders?.filter((o) => !o.panic && !o.leave) } : r)),
+      events: without(sc, /gap opens/, /Darius turns/, /fall apart/, /gives up the chase/, /Mazaeus hears/),
+    }) },
+    { id: 'no-chariots', label: 'Darius had brought no scythed chariots?', apply: (sc) => ({ ...sc, regiments: drop(sc, (r) => r.unitType === 'scythed-chariot'), events: without(sc, /chariots charge/) }) },
+  ],
+  cannae: [
+    { id: 'no-return', label: 'Hasdrubal\'s horsemen had chased the Roman cavalry off the field?', apply: (sc) => ({
+      ...sc,
+      regiments: sc.regiments.map((r) => (r.name === 'Hasdrubal\'s horse' ? { ...r, orders: [...(r.orders?.slice(0, 2) ?? []), { at: 130, order: 'withdraw' as const, waypoint: { x: 1900, y: 330 }, leave: true }] }
+        // Without a blow from behind the ring never closes, and the Romans can still use their arms.
+        : sideOf(sc, r.faction) === 1 ? { ...r, orders: r.orders?.filter((o) => o.vigour === undefined && !(r.name === 'Allied cavalry' && o.panic)) } : r)),
+      events: without(sc, /ridden round/, /ring is closed/, /Those inside/),
+    }) },
+  ],
   jerusalem: [
     { id: 'no-towers', label: 'the crusaders had found no wood for siege towers?', apply: (sc) => ({ ...sc, regiments: drop(sc, (r) => r.unitType === 'siege-tower'), events: without(sc, /tower|breach/i) }) },
   ],
@@ -48,6 +68,13 @@ export const VARIANTS: Record<string, Variant[]> = {
         regiments: sc.regiments.map((r) => (r.arrive && sideOf(sc, r.faction) === 0 ? { ...r, arrive: r.arrive + day, orders: r.orders?.map((o) => ({ ...o, at: o.at + day })) } : r)),
         events: without(sc, /Benderev/, /Tantilov/, /Preslav/, /Eastern Corps/, /Popov/),
       };
+    } },
+  ],
+  omaha: [
+    { id: 'no-ships', label: 'the destroyers had stayed far out at sea?', apply: (sc) => ({ ...sc, regiments: drop(sc, (r) => r.unitType === 'destroyer'), events: without(sc, /destroyers come/), divisions: sc.divisions?.filter((d) => d.id !== 'us-navy') }) },
+    { id: 'bombs', label: 'the bombers had hit the strongpoints before the landing?', apply: (sc) => {
+      const guns = sc.regiments.filter((r) => r.name.startsWith('WN ') && r.unitType !== 'german-1944').map((r) => r.name).filter((_, i) => i % 3 !== 0);
+      return { ...sc, regiments: drop(sc, (r) => guns.includes(r.name)).map((r) => (r.unitType === 'german-1944' && r.name.startsWith('WN ') ? { ...r, count: Math.max(3, Math.round(r.count / 2)) } : r)) };
     } },
   ],
   osowiec: [
