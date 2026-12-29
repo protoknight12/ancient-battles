@@ -8,6 +8,7 @@ import type { BattleDoc } from '../scenarios/custom';
 import type { Survivors } from '../scenarios/carry';
 import { Terrain } from './terrain';
 import { World, MAX_PUFFS, type Regiment } from './world';
+import { History } from './history';
 import { factionStats, type WorldView } from './view';
 import { FORMS, ORDERS, REG_FIELDS, type FromWorker, type Snapshot, type ToWorker } from './protocol';
 
@@ -20,6 +21,8 @@ export interface Sim {
   readonly pending: number;
   /** Average milliseconds per step recently. */
   readonly stepMs: number;
+  /** Go to this moment of the battle, back or forward. `progress` gets the time reached so far. Resolves false if a later jump took over. */
+  seek(time: number, progress: (t: number) => void): Promise<boolean>;
   dispose(): void;
 }
 
@@ -27,14 +30,29 @@ export class LocalSim implements Sim {
   readonly view: World;
   stepMs = 0;
   readonly pending = 0;
-  constructor(scenario: Scenario, seed = 1) { this.view = new World(scenario, seed); }
+  private history: History;
+  private seekId = 0;
+  constructor(scenario: Scenario, seed = 1) { this.view = new World(scenario, seed); this.history = new History(this.view); }
   advance(steps: number) {
     if (!steps) return;
     const t0 = performance.now();
-    for (let k = 0; k < steps; k++) this.view.step();
+    for (let k = 0; k < steps; k++) { this.view.step(); this.history.note(); }
     this.stepMs = this.stepMs * 0.8 + ((performance.now() - t0) / steps) * 0.2;
   }
-  dispose() {}
+  async seek(time: number, progress: (t: number) => void) {
+    const id = ++this.seekId, w = this.view;
+    this.history.rewind(time);
+    while (w.time < time - 1e-6) {
+      const t0 = performance.now();
+      while (w.time < time - 1e-6 && performance.now() - t0 < 60) { w.step(); this.history.note(); }
+      w.evCount = 0; w.messages.length = 0;
+      progress(w.time);
+      await new Promise((r) => setTimeout(r));
+      if (id !== this.seekId) return false;
+    }
+    return true;
+  }
+  dispose() { this.seekId++; }
 }
 
 class RemoteWorld implements WorldView {
@@ -118,6 +136,13 @@ export class WorkerSim implements Sim {
           sim.view.apply(m.snap);
           resolve();
         } else if (m.type === 'snap') sim.onSnap(m.snap);
+        else if (m.type === 'seeking') sim.jump?.progress(m.time);
+        else if (m.type === 'seeked' && m.id === sim.jump?.id) {
+          sim.recycle.push(...sim.view.apply(m.snap));
+          sim.view.messages.length = 0; sim.view.evCount = 0;
+          const j = sim.jump; sim.jump = null;
+          j.done(true);
+        }
       };
       sim.post({ type: 'init', id, seed, per, custom, survivors });
     });
@@ -149,5 +174,16 @@ export class WorkerSim implements Sim {
     this.flush();
   }
 
-  dispose() { this.worker.terminate(); }
+  private jump: { id: number; progress: (t: number) => void; done: (ok: boolean) => void } | null = null;
+  private jumps = 0;
+
+  seek(time: number, progress: (t: number) => void) {
+    this.jump?.done(false);
+    this.owed = 0;
+    const id = ++this.jumps;
+    this.post({ type: 'seek', time, id });
+    return new Promise<boolean>((done) => { this.jump = { id, progress, done }; });
+  }
+
+  dispose() { this.jump?.done(false); this.worker.terminate(); }
 }

@@ -160,9 +160,9 @@ export async function salamis(): Promise<Scenario> {
     events: [
       { at: 2, text: "Dawn. Singing the paean, the Greeks put out from Salamis as the King's fleet rows into the straits.", sound: 'trumpet' },
       { at: 26, text: 'The Greeks back water, stern first, drawing the enemy deeper into the narrows.' },
-      { at: 68, text: 'An Athenian, Ameinias of Pallene, drives out of line and rams. The whole Greek fleet follows him.', sound: 'horn' },
+      { at: 68, text: 'An Athenian, Ameinias of Pallene, drives out of line and rams. The whole Greek fleet follows him.', sound: 'horn', kind: 'source' },
       { at: 145, text: "The King's second line presses forward to be seen by Xerxes, and fouls the ships in front.", sound: 'cry' },
-      { at: 272, text: 'Artemisia of Halicarnassus escapes. "My men have become women, and my women men," says Xerxes, watching.' },
+      { at: 272, text: 'Artemisia of Halicarnassus escapes. "My men have become women, and my women men," says Xerxes, watching.', kind: 'source' },
       { at: 291, text: 'Aristides lands Athenian hoplites on Psyttaleia.', sound: 'horn' },
     ],
     timeLimit: { seconds: 620, winner: 0, text: "Night falls. What is left of the King's fleet crawls back to Phaleron, and Xerxes prepares to go home." },

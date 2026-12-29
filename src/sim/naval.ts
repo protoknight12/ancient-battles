@@ -12,6 +12,7 @@
  * No browser code: it runs inside World.step().
  */
 import type { World, Regiment } from './world';
+import { loadFields, saveFields } from './history';
 
 /** Kept here as numbers so this file does not import world.ts at run time. */
 const ACTIVE = 1, ROUTING = 2, DROWNED = 3, FLED = 4, SURRENDERED = 5;
@@ -27,6 +28,8 @@ export const SHIP_FIELDS = 3;
 enum Mode { Row = 0, Backing = 1, Locked = 2 }
 
 const CELL = 48;
+/** What a keyframe leaves out (see sim/history.ts). */
+const NOT_SAVED = new Set(['w', 'rand', 'units', 'sides', 'grid']);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Squared distance from a point to the segment (ax,ay)-(bx,by). */
@@ -74,6 +77,9 @@ export class Fleet {
       }
     }
   }
+
+  save() { return saveFields(this, NOT_SAVED, () => -1); }
+  load(bag: Record<string, unknown>) { loadFields(this, bag, () => null); }
 
   /** Is this a ship still under its own crew? */
   private afloat(u: number) {

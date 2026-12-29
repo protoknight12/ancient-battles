@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" preserveAspectRatio="none">
+<!-- church, seen from above; stretched to the size of the building -->
+<path d="M4 14H40V4H60V60H40V50H4Z" fill="#cdb98f" stroke="#2a1f17" stroke-width="3.5"/><path d="M6 32H58V48H42V58H40V48H6Z" fill="#000" opacity=".12"/><path d="M4 32H60" stroke="#2a1f17" stroke-width="2.4"/><circle cx="44" cy="32" r="14" fill="#8fa3a0" stroke="#2a1f17" stroke-width="2.4"/><path d="M35.6 38.3A10.5 10.5 0 0 0 53.8 33.4" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="4.8999999999999995"/><circle cx="39.8" cy="27.1" r="3.5" fill="#bccac6"/><path d="M44 24V40M38 30H50" stroke="#e9d9a0" stroke-width="2.6"/><circle cx="14" cy="32" r="8" fill="#b9a57a" stroke="#2a1f17" stroke-width="2.4"/><path d="M9.2 35.6A6.0 6.0 0 0 0 19.6 32.8" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2.8"/><circle cx="11.6" cy="29.2" r="2.0" fill="#dccda6"/>
+</svg>

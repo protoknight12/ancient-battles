@@ -238,7 +238,7 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
         'Casualties are disputed: the Russians and Bulgarians lost about 3,500-3,600 killed and wounded (over 500 of them Bulgarians); Ottoman losses are given as over 6,500 and up to almost 10,000.',
         'Weapons: the Ottomans had the Peabody-Martini and Krupp steel guns; the Russians the Krnka and Berdan single-shot rifles and bronze or early rifled guns, and ammunition for the guns almost ran out on 22 August.',
         'The Russian and Bulgarian battalions and the batteries are named after the positions they held (Steel, Big, Little, Central and Round batteries; the sources do not say which druzhina stood where), and the Ottoman groups are not named in the sources. Positions are approximate.',
-        'The red, white and blue Samara flag is the banner of the Bulgarian volunteers. Replace public/art/flags/samara.svg with a picture of it if you like.',
+        'The red, white and blue Samara flag is the banner of the Bulgarian volunteers.',
         'Dates are Gregorian. Russia still used the Julian calendar, in which the battle was on 9-14 August. This is the second of four battles of Shipka (July 1877, August 1877, September 1877, January 1878).',
       ],
       terrain: {
@@ -258,6 +258,7 @@ function make(): (meta: { width: number; height: number; cols: number; rows: num
         { at: D2 + 60, text: 'Ottoman infantry take Bald Mountain, west of the pass on the Russian right, with the road behind it within rifle range.' },
         { at: D3, text: '23 August. The main Ottoman assault, on all positions, above all Mount St Nicholas, held mostly by the Bulgarian volunteers.', sound: 'cry' },
         { at: D3 + 48, text: 'The Ottomans close on the Central Battery from the west. The defenders have no reserves left.' },
+        { at: D3 + 62, text: 'Out of ammunition on the rocks of the Eagle\'s Nest, the defenders throw stones, tree trunks and at last the bodies of the dead down on the attackers.', sound: 'cry', kind: 'source' },
         { at: D3 + 76, text: 'In the afternoon, at the last moment, Radetzky arrives with the 4th Rifle Brigade, the first men riding double on Cossack horses. They charge and save the Central Battery.', sound: 'trumpet' },
         { at: D4 - 28, text: 'Overnight, Dragomirov\'s 14th Division arrives by forced march with ammunition, water and ten more guns. The defenders now number about 14,000.', sound: 'horn' },
         { at: D4 + 30, text: '24 August. The defenders counterattack. General Dragomirov is wounded.', sound: 'cry' },

@@ -1,4 +1,4 @@
-import type { CommanderDef, DivisionDef, FactionDef, OrderChange, ProvinceMapDef, RegimentDef, Scenario, WorkDef } from '../sim/types';
+import type { BuildingDef, CommanderDef, DivisionDef, FactionDef, OrderChange, ProvinceMapDef, RegimentDef, Scenario, WorkDef } from '../sim/types';
 import { loadHeightmap, type HeightmapMeta } from './terrainData';
 
 /*
@@ -44,10 +44,55 @@ const CITY = [
 ];
 // Gates by the leg that starts at the point of the same index.
 const WORKS: WorkDef[] = [
-  ...walls(CITY, [3, 5, 7, 12, 15]),
+  ...walls(CITY, [3, 5, 7, 12, 15]).map((w) => {
+    const y = (w.y1 + w.y2) / 2, x = (w.x1 + w.x2) / 2;
+    const place = y > 1460 ? 'south' : x > 1780 ? 'east' : x < 940 && y > 1000 ? 'west' : 'north';
+    return { ...w, name: w.kind === 'gate' ? `${place} gate` : `${place} wall of the city` };
+  }),
   // The low outer wall in front of the north side, which the ram had to break first.
-  { ...stone([1500, 588], [1830, 620]), hp: 2000 },
+  { ...stone([1500, 588], [1830, 620]), hp: 2000, name: 'outer wall' },
 ];
+
+// ------------------------------------------------------------ the city
+/** The landmarks, placed as in today's Old City. Al-Aqsa and the Dome of the Rock stand on the Temple Mount. */
+const LANDMARKS: BuildingDef[] = [
+  { kind: 'dome-of-the-rock', x: 1655, y: 1175, w: 54, h: 54 },
+  { kind: 'mosque', x: 1655, y: 1400, w: 58, h: 84 },
+  { kind: 'church', x: 1150, y: 1130, w: 92, h: 62 }, // the Holy Sepulchre
+  { kind: 'citadel', x: 1010, y: 1405, w: 58, h: 52 }, // the Tower of David
+  { kind: 'church', x: 1690, y: 905, w: 44, h: 30 }, // St Anne's
+];
+/** Ground left open, as x, y, radius: the gates and the lanes the storming parties take, the garrison's posts, and the Temple Mount. */
+const OPEN: number[][] = [
+  [1650, 745, 95], [1110, 1455, 100], [1020, 1385, 75], [1040, 1300, 60], [940, 965, 70], [1100, 1100, 45],
+];
+
+/** Houses in rough blocks along lanes, with a wide street every few blocks. Generated, not a plan of the real city. */
+function city(): BuildingDef[] {
+  const out = [...LANDMARKS];
+  const rnd = (i: number, j: number, k: number) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const inside = (x: number, y: number) => CITY.reduce((c, a, i) => {
+    const b = CITY[(i + CITY.length - 1) % CITY.length];
+    return (a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0] ? !c : c;
+  }, false);
+  const toWall = (x: number, y: number) => Math.min(...CITY.map((a, i) => {
+    const b = CITY[(i + 1) % CITY.length], dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+  }));
+  const PITCH = 21;
+  for (let i = 0; i < 52; i++) for (let j = 0; j < 46; j++) {
+    if (i % 4 === 3 || j % 3 === 2) continue; // streets
+    if (rnd(i, j, 1) < 0.1) continue; // a court or a garden
+    const x = 780 + i * PITCH + (rnd(i, j, 2) - 0.5) * 4, y = 630 + j * PITCH + (rnd(i, j, 3) - 0.5) * 4;
+    if (!inside(x, y) || toWall(x, y) < 38) continue;
+    if (x > 1560 && y > 1060) continue; // the open platform of the Temple Mount
+    if (OPEN.some(([ox, oy, r]) => Math.hypot(x - ox, y - oy) < r)) continue;
+    if (LANDMARKS.some((b) => Math.abs(b.x - x) < b.w / 2 + 16 && Math.abs(b.y - y) < b.h / 2 + 16)) continue;
+    out.push({ kind: rnd(i, j, 4) < 0.35 ? 'dome-house' : 'house', x, y, w: 13 + rnd(i, j, 5) * 5, h: 13 + rnd(i, j, 6) * 5, rot: (rnd(i, j, 7) - 0.5) * 0.16 });
+  }
+  return out;
+}
 
 // ------------------------------------------------------------ factions and people
 const FACTIONS: FactionDef[] = [
@@ -197,7 +242,7 @@ export function buildJerusalem(meta: HeightmapMeta, elevation: Float32Array): Sc
     ],
     terrain: {
       width: meta.width, height: meta.height, cols: meta.cols, rows: meta.rows, elevation,
-      seaLevel: meta.seaLevel, maxSlope: 0.75, works: WORKS,
+      seaLevel: meta.seaLevel, maxSlope: 0.75, works: WORKS, buildings: city(),
     },
     factions: FACTIONS,
     regiments: regiments(),
@@ -206,7 +251,7 @@ export function buildJerusalem(meta: HeightmapMeta, elevation: Float32Array): Sc
       { at: 0, text: '14 July 1099. The mangonels open on the walls. In the north the ram is rolled up to the outer wall.', sound: 'horn' },
       { at: TOWER_NORTH, text: 'Godfrey\'s tower, moved by night to a weaker stretch of wall, rolls forward.', sound: 'horn' },
       { at: TOWER_SOUTH, text: 'On Mount Zion Raymond\'s men push their tower towards the south wall.' },
-      { at: ASSAULT_NORTH, text: '15 July. Letold of Tournai leaps from the tower onto the wall, and Godfrey\'s knights follow.', sound: 'cry' },
+      { at: ASSAULT_NORTH, text: '15 July. Letold of Tournai leaps from the tower onto the wall, and Godfrey\'s knights follow.', sound: 'cry', kind: 'source' },
       { at: ASSAULT_SOUTH, text: 'News of the breach reaches Mount Zion, and the Provençals storm the south wall.', sound: 'trumpet' },
       { at: ASSAULT_SOUTH + 140, text: 'Iftikhar al-Dawla gives up the Tower of David to Raymond and is allowed to leave for Ascalon.', sound: 'horn' },
     ],

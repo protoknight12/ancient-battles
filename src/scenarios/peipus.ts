@@ -74,7 +74,7 @@ async function make(legend: boolean): Promise<Scenario> {
         ? 'This version follows the later legend, made famous by Eisenstein\'s 1938 film: heavy knights crowding on the ice break through it.'
         : 'The contemporary sources (the Novgorod First Chronicle and the Livonian Rhymed Chronicle) say nothing of the ice breaking, so here it holds.',
       'Commanders follow the Novgorod First Chronicle, the Laurentian Chronicle and the Livonian Rhymed Chronicle. The crusaders\' field commander is not named.',
-      'Music: paste a YouTube link to Prokofiev\'s "Battle on the Ice" (from Alexander Nevsky) in the top bar, or put an mp3 at public/music/battle-on-the-ice.mp3.',
+      'Prokofiev wrote famous music for this battle, for the 1938 film Alexander Nevsky. You can paste a YouTube link to it in the settings row at the top.',
     ],
     terrain: {
       width: meta.width, height: meta.height, cols: meta.cols, rows: meta.rows, elevation,
@@ -113,7 +113,7 @@ async function make(legend: boolean): Promise<Scenario> {
       { at: 30, text: 'On the eastern shore, by the Raven Stone, Prince Alexander has drawn up the men of Novgorod.' },
       { at: 200, text: 'Prince Andrey\'s Suzdal horsemen ride down on the wedge\'s flank.', sound: 'cry' },
       { at: 212, text: 'Alexander leads his druzhina into the other flank. The wedge is surrounded.', sound: 'cry' },
-      ...(legend ? [{ at: 230, text: 'The ice, cracked by the struggle, begins to groan under the armoured horses.' }] : []),
+      ...(legend ? [{ at: 230, text: 'The ice, cracked by the struggle, begins to groan under the armoured horses.', kind: 'legend' as const }] : []),
     ],
     music: 'battle-on-the-ice.mp3',
     armies: [

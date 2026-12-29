@@ -18,6 +18,12 @@ struct Cam {
   hoverProvince: f32,
   /** 1 / mapScale: heights are real metres, distances on a scaled map are not. */
   slopeScale: f32,
+  /** Height (above the sea) of the lowest ground on an inland map; colours start there. */
+  rampBase: f32,
+  /** Steeper ground than this can't be climbed: it is drawn as bare rock. */
+  maxSlope: f32,
+  spare0: f32,
+  spare1: f32,
 };
 @group(0) @binding(0) var<uniform> cam: Cam;
 `;
@@ -132,7 +138,15 @@ fn vnoise(p: vec2f) -> f32 {
     // Gentle shoreline highlight.
     col = mix(vec3f(0.85, 0.92, 0.95), col, smoothstep(0., 0.8, -rel));
   } else {
-    col = ramp(rel * cam.rampScale) * (0.62 + 0.48 * shade);
+    col = ramp((rel - cam.rampBase) * cam.rampScale) * (0.62 + 0.48 * shade);
+    // Cliffs: grey rock with ledges, wherever nobody can climb.
+    let steep = length(vec2f(gx, gy)) / cam.maxSlope;
+    let rock = smoothstep(0.8, 1.1, steep);
+    if (rock > 0.) {
+      let ledge = vnoise(vec2f(h * 0.55, dot(w, vec2f(0.035, 0.02)))) * 0.6 + vnoise(w * 0.22) * 0.4;
+      let stone = mix(vec3f(0.36, 0.33, 0.30), vec3f(0.70, 0.66, 0.59), ledge) * (0.45 + 0.75 * shade);
+      col = mix(col, stone, rock * 0.92);
+    }
   }
 
   if (cam.showContours > 0.5) {

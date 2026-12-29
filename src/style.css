@@ -182,3 +182,47 @@ body.noui :is(#hud, #editor, #caption, #banner, #provTip, #cmdLayer, #cmdCard) {
   #caption { bottom: 8px; font-size: 14px; max-width: 70vw; padding: 5px 10px; }
   #banner { font-size: 24px; padding: 10px 18px; }
 }
+
+/* Timeline (src/ui/timeline.ts) and the report at the end (src/ui/report.ts). */
+#timeline { position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%); width: min(760px, calc(100vw - 20px)); box-sizing: border-box; display: flex; align-items: center; gap: 8px; z-index: 6; background: rgba(20, 18, 14, 0.82); border: 1px solid #5a4a30; border-radius: 6px; padding: 3px 6px; }
+#timeline button { padding: 1px 8px; flex: none; }
+.tl-bar { position: relative; flex: 1; height: 26px; cursor: pointer; touch-action: none; }
+.tl-bar::before, .tl-fill { content: ''; position: absolute; left: 0; top: 10px; height: 6px; border-radius: 3px; }
+.tl-bar::before { width: 100%; background: #453b28; }
+.tl-fill { background: #c9a55a; max-width: 100%; }
+.tl-bar.busy { opacity: 0.6; }
+.tl-ticks i { position: absolute; top: 7px; width: 6px; height: 12px; margin-left: -3px; background: #8d7a52; border: 1px solid #14120e; border-radius: 3px; box-sizing: border-box; }
+.tl-ticks i.past { background: #ffe9b0; }
+.tl-bar:hover .tl-ticks i { height: 16px; top: 5px; }
+.tl-tip { position: absolute; width: max-content; bottom: 100%; margin-bottom: 5px; max-width: min(420px, 90vw); transform: none; background: rgba(20, 18, 14, 0.95); border: 1px solid #7a6440; border-radius: 5px; padding: 5px 9px; font-size: 13px; line-height: 1.35; pointer-events: none; }
+#caption { bottom: 52px; }
+#ytbox { bottom: 52px; }
+#caption .tag { display: block; font: 600 11px "Segoe UI", system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2px; }
+.tag.source { color: #e0bd70; } .tag.legend { color: #e8937a; } .tag.sim { color: #9dbbcf; }
+#reportBox { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); }
+#reportBox .card { width: min(760px, 94vw); max-height: 90vh; overflow-y: auto; box-sizing: border-box; background: #1c1912; border: 2px solid #c9a55a; border-radius: 8px; padding: 20px 26px 0; font-size: 15px; line-height: 1.5; }
+#reportBox h1 { font: 600 27px Georgia, serif; margin: 0; }
+#reportBox h2 { font: 600 18px Georgia, serif; margin: 14px 0 4px; color: #e6cf95; }
+#reportBox ul { margin: 0; padding-left: 20px; } #reportBox li { margin-bottom: 4px; }
+.r-sub { color: #c9a55a; margin-bottom: 10px; }
+.r-table { display: grid; grid-template-columns: minmax(80px, auto) 1fr; gap: 1px; background: #4a3f2a; border: 1px solid #4a3f2a; }
+.r-table.two { grid-template-columns: minmax(80px, auto) 1fr 1.25fr; }
+.r-table > * { background: #1c1912; padding: 7px 10px; margin: 0; }
+.r-side { font-weight: 600; } .r-cell { font-size: 14px; } .r-cell .big { font-weight: 600; }
+#reportBox details { margin-top: 10px; border-top: 1px solid #4a3f2a; padding-top: 6px; }
+#reportBox summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.r-row { font-size: 14px; margin: 3px 0; color: #cfc6b4; } .r-row b { color: #eee; }
+.r-src { font-size: 12.5px; color: #a99b80; margin-top: 12px; }
+.r-btns { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 10px 0 16px; background: #1c1912; }
+.r-btns button { flex: 1 1 auto; font-size: 16px; padding: 7px 14px; }
+.r-btns .main { background: #4a3b1c; border-color: #c9a55a; }
+body.noui :is(#timeline, #reportBox) { display: none !important; }
+@media (max-width: 760px) {
+  #caption, #ytbox { bottom: 56px; }
+  #timeline button { padding: 6px 10px; }
+  #reportBox .card { padding: 14px 14px 0; font-size: 14px; }
+  /* Each side's name on a row of its own, above its two cells. */
+  .r-table.two { grid-template-columns: 1fr 1fr; }
+  .r-table .r-corner { display: none; } .r-table .r-side { grid-column: 1 / -1; background: #2a2418; }
+}
+@media (max-height: 500px) { #caption, #ytbox { bottom: 46px; } }

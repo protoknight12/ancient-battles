@@ -5,6 +5,7 @@ import { Terrain } from './terrain';
 import { WORK_STATS, WorkState } from './works';
 import { factionStats } from './view';
 import { gasDensity } from './gas';
+import { loadFields, saveFields, type Keyframe } from './history';
 import { Fleet, MAX_SWIMMERS, SHIP_FIELDS, SWIM_FIELDS } from './naval';
 
 export enum State { Dead = 0, Active = 1, Routing = 2, Drowned = 3, Fled = 4, Surrendered = 5, Waiting = 6 }
@@ -133,20 +134,22 @@ const FORM: Record<Formation, { spacing: number; speed: number; block: number; l
 };
 const GRID_FORMS = new Set<Formation>(['line', 'phalanx', 'shieldwall', 'column', 'crescent']);
 
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** What a keyframe leaves out: what never changes during a battle, and what every step rebuilds. */
+const NOT_SAVED = new Set(['scenario', 'terrain', 'factions', 'typeList', 'regiments', 'fleet', 'homeDir', 'messages', 'side', 'faction', 'reg', 'type', 'radius', 'mass',
+  'attackersNext', 'regPass', 'heavyLoad', 'evCount', 'evType', 'evX', 'evY', 'cellStart', 'cellItems', 'cellOf', 'cellKey', 'fill',
+  'gX', 'gY', 'gKey', 'gTag', 'gRad', 'gMass', 'coarse', 'coarseUsed', 'coarseN', 'announced']);
+const REG_NOT_SAVED = new Set(['def', 'type', 'units']);
+interface WorldState { world: Record<string, unknown>; regs: Record<string, unknown>[]; fleet: Record<string, unknown> | null; ice: Uint8Array; works: Uint8Array; hp: number[]; announced: string[] }
 
 const wrapAngle = (a: number) => {
   while (a > Math.PI) a -= 2 * Math.PI;
   while (a < -Math.PI) a += 2 * Math.PI;
   return a;
 };
+
+/** "the Spartans", but "Godfrey's knights": a name with a possessive takes no article. */
+const theName = (n: string) => (/'s? /.test(n) ? n : 'the ' + n);
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export class World {
   readonly scenario: Scenario;
@@ -169,11 +172,20 @@ export class World {
   wonAt = 0;
   winText = '';
   private lull = 0;
-  private rand: () => number;
+  /** Random numbers (mulberry32). The state is a plain number so that a keyframe can save it. */
+  private seed = 1;
+  private rand = () => {
+    this.seed = (this.seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(this.seed ^ (this.seed >>> 15), 1 | this.seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   /** Direction of each side's rear (unit vector). */
   private homeDir = new Map<number, { x: number; y: number }>();
   /** Captions raised by the simulation (commander deaths etc.). */
   readonly messages: string[] = [];
+  /** Announcements made only once a battle (the first breach of each wall). */
+  private announced = new Set<string>();
 
   // Unit state
   readonly x: Float32Array; readonly y: Float32Array;
@@ -236,7 +248,7 @@ export class World {
 
   constructor(scenario: Scenario, seed = 1) {
     this.scenario = scenario;
-    this.rand = mulberry32(seed);
+    this.seed = seed;
     this.terrain = new Terrain(scenario.terrain);
     this.factions = scenario.factions;
     // Scenario-wide speed and range factors (compressed marches, maps drawn at reduced scale).
@@ -914,7 +926,7 @@ export class World {
         worst.relievedBy = null;
       }
       this.emit(Ev.Trumpet, res.cx, res.cy);
-      this.messages.push(`The ${res.def.name} move up to relieve the ${worst.def.name}.`);
+      this.messages.push(`${cap(theName(res.def.name))} move up to relieve ${theName(worst.def.name)}.`);
     }
   }
 
@@ -930,7 +942,7 @@ export class World {
     else r.surroundT = Math.max(0, r.surroundT - DT * 0.5);
     if (r.form !== 'orb' && r.surroundT > 2.5) {
       this.setForm(r, 'orb');
-      this.messages.push(`Surrounded, the ${r.def.name} form an orb.`);
+      this.messages.push(`Surrounded, ${theName(r.def.name)} form a circle facing outwards.`);
       return;
     }
     if (r.form === 'orb') {
@@ -1110,7 +1122,15 @@ export class World {
     const [x, y] = works.mid(i);
     this.puff(x, y, 5);
     this.emit(Ev.Shell, x, y);
-    this.messages.push(p.kind === 'gate' ? 'The gate is broken!' : p.kind === 'wall' ? 'The wall is breached!' : 'The palisade is broken through!');
+    // Named walls are announced by name; every wall only the first time it is broken.
+    const what = p.name ?? (p.kind === 'gate' ? 'gate' : p.kind === 'wall' ? 'wall' : 'palisade');
+    this.announce(p.kind === 'gate' ? `The ${what} is broken open!` : p.kind === 'wall' ? `The ${what} is breached!` : `The ${what} is broken through!`);
+  }
+
+  private announce(text: string) {
+    if (this.announced.has(text)) return;
+    this.announced.add(text);
+    this.messages.push(text);
   }
 
   /** Siege machines: rams and towers head for the wall in the way; engines roll up until they are in range. */
@@ -1153,7 +1173,7 @@ export class World {
     } else if ((r.dockT += DT) > 6) {
       r.dockT = 0;
       this.terrain.openWork(w, WorkState.Bridged);
-      this.messages.push('A siege tower drops its bridge onto the wall!');
+      this.announce(`${r.def.name} drops its bridge onto the wall!`);
     }
   }
 
@@ -1951,6 +1971,35 @@ export class World {
     const tl = this.scenario.timeLimit;
     if (tl && this.time >= tl.seconds && fighting.has(tl.winner)) { this.winner = tl.winner; this.winText = tl.text; this.wonAt = -1e9; return; }
     if (fighting.size <= 1) { this.winner = fighting.size === 1 ? [...fighting][0] : -1; this.wonAt = this.time; }
+  }
+
+  // ---------------------------------------------------------------- keyframes (sim/history.ts)
+
+  /** A copy of everything that changes during a battle. */
+  save(): Keyframe {
+    const none = () => -1;
+    const regRef = (v: object) => this.regiments.indexOf(v as Regiment);
+    const len = (k: string) => (k === 'px0' || k === 'py0' || k === 'px1' || k === 'py1' || k === 'pt' || k === 'pdur' || k === 'pdmg' || k === 'pside' || k === 'pkind' || k === 'pblast' ? this.pCount : undefined);
+    const world = saveFields(this, NOT_SAVED, none, len);
+    const regs = this.regiments.map((r) => saveFields(r, REG_NOT_SAVED, regRef));
+    const fleet = this.fleet?.save() ?? null;
+    const t = this.terrain;
+    const data: WorldState = {
+      world: world.bag, regs: regs.map((r) => r.bag), fleet: fleet?.bag ?? null,
+      ice: t.ice.slice(), works: t.works.state.slice(), hp: t.works.pieces.map((p) => p.hp), announced: [...this.announced],
+    };
+    return { time: this.time, data, bytes: world.bytes + (fleet?.bytes ?? 0) + regs.reduce((n, r) => n + r.bytes + 400, 0) + data.ice.length };
+  }
+
+  load(k: Keyframe) {
+    const s = k.data as WorldState;
+    loadFields(this, s.world, () => null);
+    this.regiments.forEach((r, i) => loadFields(r, s.regs[i], (n) => this.regiments[n]));
+    if (s.fleet) this.fleet?.load(s.fleet);
+    this.announced = new Set(s.announced);
+    this.messages.length = 0;
+    this.evCount = 0;
+    this.terrain.restore(s.ice, s.works, s.hp);
   }
 
   /** Per-faction counts for the HUD. */

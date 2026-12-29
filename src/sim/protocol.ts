@@ -13,7 +13,9 @@ export const ORDERS = ['hold', 'defend', 'advance', 'charge', 'skirmish', 'withd
 export type ToWorker =
   | { type: 'init'; id: string; seed: number; per: number; custom?: BattleDoc; survivors?: Survivors }
   /** Run this many steps, then send a snapshot. `recycle` returns the previous snapshot's buffers for reuse. */
-  | { type: 'run'; steps: number; recycle?: ArrayBuffer[] };
+  | { type: 'run'; steps: number; recycle?: ArrayBuffer[] }
+  /** Go to this moment (back or forward), then send a 'seeked' snapshot. A later seek replaces one still running. */
+  | { type: 'seek'; time: number; id: number };
 
 export interface Snapshot {
   time: number; winner: number | null; winText: string; stepMs: number;
@@ -35,4 +37,7 @@ export interface Snapshot {
 export type FromWorker =
   | { type: 'ready'; n: number; typeList: UnitType[]; factions: FactionDef[]; regiments: Regiment[]; type_: Uint8Array; faction: Uint8Array; snap: Snapshot }
   | { type: 'snap'; snap: Snapshot }
+  /** Progress of a seek that takes a while, and its end. */
+  | { type: 'seeking'; time: number }
+  | { type: 'seeked'; snap: Snapshot; id: number }
   | { type: 'error'; message: string };
